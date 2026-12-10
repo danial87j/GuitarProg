@@ -1,4 +1,4 @@
-# GuitarProg 🎸
+# GuitarProg 
 
 **GuitarProg** is a vibecoded project by me that I made for myself and my friends to log our guitar practices and follow our progress.
 
