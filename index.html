@@ -11,7 +11,7 @@
 </head>
 <body>
 
-  <!-- AUTH MODAL (Login / Sign Up / Offline) -->
+  <!-- AUTH MODAL -->
   <div id="auth-modal" class="modal-backdrop">
     <div class="modal-card animate-pop">
       <div class="auth-brand-header">
@@ -64,6 +64,85 @@
       <p id="ach-pop-desc">You logged your very first practice session.</p>
       <div class="ach-xp-reward">+100 BONUS XP</div>
       <button id="ach-pop-close" class="btn-primary full-width" data-i18n="btnClaim">Claim Reward</button>
+    </div>
+  </div>
+
+  <!-- PUBLIC PROFILE VIEWER MODAL -->
+  <div id="public-profile-modal" class="modal-backdrop hidden">
+    <div class="modal-card wide-modal animate-pop">
+      <div class="modal-top-close">
+        <span class="badge-mustard" data-i18n="playerProfileBadge">PLAYER PROFILE</span>
+        <button type="button" id="close-public-profile" class="icon-action-btn">✕</button>
+      </div>
+
+      <div class="pub-profile-header">
+        <div class="avatar-circle medium" id="pub-avatar">G</div>
+        <div>
+          <div class="name-row">
+            <h2 id="pub-name">Guitarist</h2>
+            <span class="badge-mustard" id="pub-level-badge">Intermediate</span>
+          </div>
+          <p class="muted-text" id="pub-rank">Level 1 • Bedroom Strummer</p>
+        </div>
+      </div>
+
+      <div class="profile-stats-row compact">
+        <div class="p-stat">
+          <strong id="pub-total-hours">0.0 hrs</strong>
+          <span data-i18n="pTotalTime">Total Practice</span>
+        </div>
+        <div class="p-stat">
+          <strong id="pub-streak">0 d</strong>
+          <span data-i18n="daysStreak">Streak</span>
+        </div>
+        <div class="p-stat">
+          <strong id="pub-songs-mastered">0</strong>
+          <span data-i18n="pSongsMastered">Mastered</span>
+        </div>
+        <div class="p-stat">
+          <strong id="pub-badges-earned">0</strong>
+          <span data-i18n="pBadges">Trophies</span>
+        </div>
+      </div>
+
+      <div class="pub-section">
+        <h4 data-i18n="pLearnedTitle">Repertoire & Songs</h4>
+        <div id="pub-songs-list" class="profile-song-tags mt-12"></div>
+      </div>
+
+      <div class="pub-section mt-16">
+        <h4 data-i18n="pRecentBadges">Unlocked Trophies</h4>
+        <div id="pub-badges-list" class="profile-badge-row mt-12"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT SONG MODAL -->
+  <div id="edit-song-modal" class="modal-backdrop hidden">
+    <div class="modal-card animate-pop">
+      <div class="modal-header">
+        <span class="badge-mustard" data-i18n="editSongBadge">EDIT SONG</span>
+        <h2 data-i18n="editSongTitle">Update Song Details</h2>
+      </div>
+      <form id="edit-song-form" class="form-stack">
+        <input type="hidden" id="edit-song-id" />
+        <div class="form-group">
+          <label data-i18n="songNameLabel">Song Title</label>
+          <input type="text" id="edit-song-title" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="artistNameLabel">Artist</label>
+          <input type="text" id="edit-song-artist" required />
+        </div>
+        <div class="form-group">
+          <label data-i18n="partsLabel">Sections (comma-separated)</label>
+          <input type="text" id="edit-song-parts" required />
+        </div>
+        <div class="form-row">
+          <button type="button" id="cancel-edit-song" class="btn-ghost" data-i18n="btnCancel">Cancel</button>
+          <button type="submit" class="btn-primary" data-i18n="btnSaveChanges">Save Changes</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -146,10 +225,10 @@
         </div>
       </div>
 
-      <!-- Desktop Nav -->
       <nav class="nav-tabs desktop-nav">
         <button class="nav-btn active" data-tab="dashboard" data-i18n="navDashboard">Dashboard</button>
         <button class="nav-btn" data-tab="songs" data-i18n="navSongs">Songs & Riffs</button>
+        <button class="nav-btn" data-tab="community" data-i18n="navCommunity">Leaderboard</button>
         <button class="nav-btn" data-tab="achievements" data-i18n="navAchievements">Achievements</button>
         <button class="nav-btn" data-tab="profile" data-i18n="navProfile">Profile</button>
       </nav>
@@ -189,8 +268,6 @@
     <!-- TAB 1: DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel active">
       <div class="grid-2">
-        
-        <!-- Weekly Target & Daily Pace Card -->
         <div class="card hover-lift">
           <div class="card-header">
             <h2 data-i18n="weeklyTargetTitle">Weekly Goal & Daily Pace</h2>
@@ -223,7 +300,6 @@
           <div class="week-chart" id="week-chart"></div>
         </div>
 
-        <!-- Log Practice Session Card -->
         <div class="card hover-lift">
           <div class="card-header">
             <h2 data-i18n="logPracticeTitle">Log Practice Session</h2>
@@ -275,7 +351,6 @@
         </div>
       </div>
 
-      <!-- Recent Sessions -->
       <div class="card mt-24 hover-lift">
         <div class="card-header">
           <h2 data-i18n="recentSessions">Recent Practice Logs</h2>
@@ -299,7 +374,27 @@
       <div id="songs-grid" class="grid-2"></div>
     </section>
 
-    <!-- TAB 3: ACHIEVEMENTS -->
+    <!-- TAB 3: LEADERBOARD & COMMUNITY -->
+    <section id="tab-community" class="tab-panel">
+      <div class="card">
+        <div class="card-header wrap-header">
+          <div>
+            <h2 data-i18n="leaderboardTitle">Guitarists Leaderboard</h2>
+            <p class="muted-text" data-i18n="leaderboardSub">Click any guitarist to inspect their profile, repertoire, and trophies.</p>
+          </div>
+          <div class="community-controls">
+            <input type="text" id="player-search" placeholder="Search player name..." class="search-input" />
+            <button type="button" id="refresh-leaderboard" class="btn-ghost" data-i18n="btnRefresh">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div id="leaderboard-list" class="leaderboard-list mt-16">
+          <p class="muted-text">Loading players...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ACHIEVEMENTS -->
     <section id="tab-achievements" class="tab-panel">
       <div class="card">
         <div class="card-header">
@@ -313,13 +408,17 @@
       </div>
     </section>
 
-    <!-- TAB 4: PROFILE SHOWCASE -->
+    <!-- TAB 5: PROFILE SHOWCASE -->
     <section id="tab-profile" class="tab-panel">
       <div class="profile-card">
         <div class="profile-banner"></div>
         <div class="profile-body">
           <div class="profile-top">
-            <div class="avatar-circle" id="profile-avatar">D</div>
+            <div class="avatar-wrapper">
+              <div class="avatar-circle" id="profile-avatar">D</div>
+              <label for="avatar-upload" class="avatar-edit-badge" title="Change Profile Photo">📷</label>
+              <input type="file" id="avatar-upload" accept="image/*" class="hidden" />
+            </div>
             <div class="profile-identity">
               <div class="name-row">
                 <h1 id="profile-name">Guitarist</h1>
@@ -369,15 +468,19 @@
 
   </main>
 
-  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <!-- MOBILE BOTTOM NAVIGATION BAR (5 Tabs) -->
   <nav class="mobile-bottom-nav">
     <button class="mob-nav-btn active" data-tab="dashboard">
       <span class="mob-icon">📊</span>
-      <span data-i18n="navDashboard">Dashboard</span>
+      <span data-i18n="navDashboard">Home</span>
     </button>
     <button class="mob-nav-btn" data-tab="songs">
       <span class="mob-icon">🎵</span>
       <span data-i18n="navSongs">Songs</span>
+    </button>
+    <button class="mob-nav-btn" data-tab="community">
+      <span class="mob-icon">🏅</span>
+      <span data-i18n="navCommunity">Ranks</span>
     </button>
     <button class="mob-nav-btn" data-tab="achievements">
       <span class="mob-icon">🏆</span>

@@ -1,5 +1,5 @@
 // ==========================================
-// 1. FIREBASE CONFIG (Connected to your database-9e2c1 project)
+// 1. FIREBASE CONFIG
 // ==========================================
 const firebaseConfig = {
   apiKey: "AIzaSyB1a5OIMpbjTvRmXDuq3XotkPMNCxN4NsM",
@@ -14,6 +14,7 @@ const firebaseConfig = {
 let auth = null;
 let db = null;
 let currentUser = null;
+let communityUsers = [];
 
 if (window.firebase) {
   firebase.initializeApp(firebaseConfig);
@@ -76,7 +77,7 @@ const SoundFX = {
 };
 
 // ==========================================
-// 3. I18N DICTIONARY (English Default + Persian)
+// 3. I18N DICTIONARY
 // ==========================================
 const i18n = {
   en: {
@@ -91,6 +92,14 @@ const i18n = {
     btnOffline: "Continue Locally (Offline Mode)",
     achUnlockedBadge: "ACHIEVEMENT UNLOCKED",
     btnClaim: "Claim Reward",
+    playerProfileBadge: "PLAYER PROFILE",
+    editSongBadge: "EDIT SONG",
+    editSongTitle: "Update Song Details",
+    songNameLabel: "Song Title",
+    artistNameLabel: "Artist",
+    partsLabel: "Sections (comma-separated)",
+    btnCancel: "Cancel",
+    btnSaveChanges: "Save Changes",
     setupBadge: "PLAYER SETUP",
     setupTitle: "Configure Your Guitar Journey",
     setupDesc: "Set your skill level and weekly target so GuitarProg can calculate your daily pace.",
@@ -106,6 +115,7 @@ const i18n = {
     btnSaveSetup: "Save & Start",
     navDashboard: "Dashboard",
     navSongs: "Songs & Riffs",
+    navCommunity: "Leaderboard",
     navAchievements: "Achievements",
     navProfile: "Profile",
     daysStreak: "Day Streak",
@@ -122,6 +132,9 @@ const i18n = {
     recentSessions: "Recent Practice Logs",
     addSongTitle: "Add a Song or Riff to Master",
     btnAddSong: "+ Add Song",
+    leaderboardTitle: "Guitarists Leaderboard",
+    leaderboardSub: "Click any guitarist to inspect their profile, repertoire, and trophies.",
+    btnRefresh: "↻ Refresh",
     achievementsTitle: "Milestones & Trophies",
     achievementsSub: "24 unique milestones to unlock as you build consistency and master your instrument.",
     btnEditProfile: "Edit Goal",
@@ -145,6 +158,14 @@ const i18n = {
     btnOffline: "ادامه بدون اکانت (حالت آفلاین)",
     achUnlockedBadge: "اچیومنت جدید باز شد!",
     btnClaim: "دریافت جایزه!",
+    playerProfileBadge: "پروفایل نوازنده",
+    editSongBadge: "ویرایش آهنگ",
+    editSongTitle: "ویرایش مشخصات آهنگ",
+    songNameLabel: "نام آهنگ",
+    artistNameLabel: "نام خواننده / بند",
+    partsLabel: "بخش‌های آهنگ (با ویرگول جدا کنید)",
+    btnCancel: "انصراف",
+    btnSaveChanges: "ذخیره تغییرات",
     setupBadge: "تنظیمات نوازنده",
     setupTitle: "مسیر گیتار خودت را تنظیم کن",
     setupDesc: "سطح فعلی و هدف تمرین هفتگی را مشخص کن تا GuitarProg میانگین روزانه‌ات را حساب کند.",
@@ -159,7 +180,8 @@ const i18n = {
     labelWeeklyGoal: "هدف تمرین هفتگی:",
     btnSaveSetup: "ذخیره و شروع",
     navDashboard: "داشبورد",
-    navSongs: "آهنگ‌ها و ریف‌ها",
+    navSongs: "آهنگ‌ها",
+    navCommunity: "لیدربورد",
     navAchievements: "اچیومنت‌ها",
     navProfile: "پروفایل",
     daysStreak: "روز متوالی",
@@ -176,6 +198,9 @@ const i18n = {
     recentSessions: "تمرین‌های اخیر",
     addSongTitle: "افزودن آهنگ یا ریف جدید",
     btnAddSong: "+ افزودن آهنگ",
+    leaderboardTitle: "جدول رده‌بندی نوازندگان",
+    leaderboardSub: "روی نام هر نوازنده کلیک کنید تا پروفایل، آهنگ‌ها و جام‌های او را ببینید.",
+    btnRefresh: "↻ بروزرسانی",
     achievementsTitle: "دستاوردها و جام‌ها",
     achievementsSub: "۲۴ چالش و اچیومنت جذاب برای حرفه‌ای‌تر شدن در گیتار.",
     btnEditProfile: "ویرایش هدف",
@@ -190,7 +215,7 @@ const i18n = {
 };
 
 // ==========================================
-// 4. RANKS & 24 COOL ACHIEVEMENTS
+// 4. RANKS & 24 ACHIEVEMENTS
 // ==========================================
 const RANKS = [
   "Bedroom Strummer",
@@ -239,7 +264,7 @@ const ACHIEVEMENTS = [
 // ==========================================
 // 5. STATE & CLOUD SYNC ENGINE
 // ==========================================
-const STORAGE_KEY = "guitarprog_state_v3";
+const STORAGE_KEY = "guitarprog_state_v4";
 
 const defaultState = () => ({
   lang: "en",
@@ -248,7 +273,8 @@ const defaultState = () => ({
   profile: {
     name: "Daniel",
     level: "Intermediate",
-    weeklyGoalMins: 180
+    weeklyGoalMins: 180,
+    avatarData: ""
   },
   xp: 0,
   unlockedAchievements: [],
@@ -285,7 +311,23 @@ async function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   if (currentUser && db) {
     try {
-      await db.collection("users").doc(currentUser.uid).set(state);
+      const metrics = computeMetrics();
+      const cloudPayload = {
+        ...state,
+        publicSummary: {
+          uid: currentUser.uid,
+          name: state.profile.name,
+          level: state.profile.level,
+          avatarData: state.profile.avatarData || "",
+          xp: state.xp,
+          streak: metrics.streak,
+          totalMins: metrics.totalMins,
+          weekMins: metrics.weekMins,
+          masteredCount: state.songs.filter(s => s.parts.length > 0 && s.parts.every(p => p.done)).length,
+          badgesCount: state.unlockedAchievements.length
+        }
+      };
+      await db.collection("users").doc(currentUser.uid).set(cloudPayload);
     } catch (err) {
       console.error("Cloud sync failed:", err);
     }
@@ -297,7 +339,13 @@ async function loadCloudState(uid) {
   try {
     const doc = await db.collection("users").doc(uid).get();
     if (doc.exists) {
-      state = { ...defaultState(), ...doc.data() };
+      const data = doc.data();
+      delete data.publicSummary;
+      state = {
+        ...defaultState(),
+        ...data,
+        profile: { ...defaultState().profile, ...(data.profile || {}) }
+      };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } else {
       await saveState();
@@ -308,7 +356,163 @@ async function loadCloudState(uid) {
 }
 
 // ==========================================
-// 6. AUTHENTICATION HANDLERS
+// 6. PROFILE PHOTO UPLOAD & COMPRESSION
+// ==========================================
+document.getElementById("avatar-upload").addEventListener("change", function (e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function (event) {
+    const img = new Image();
+    img.onload = function () {
+      const canvas = document.createElement("canvas");
+      const size = 200;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      // Center crop square
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+      state.profile.avatarData = canvas.toDataURL("image/jpeg", 0.8);
+      saveState();
+      renderAll();
+      showToast("Profile photo updated!");
+    };
+    img.src = event.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+// ==========================================
+// 7. COMMUNITY LEADERBOARD & PUBLIC PROFILE
+// ==========================================
+async function fetchLeaderboard() {
+  const listEl = document.getElementById("leaderboard-list");
+  if (!db || !currentUser) {
+    listEl.innerHTML = `<p class="muted-text">Log in with an account to view the online leaderboard and other guitarists' profiles.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = `<p class="muted-text">Loading guitarists...</p>`;
+  try {
+    const snapshot = await db.collection("users").get();
+    communityUsers = [];
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      if (data && data.profile) {
+        const totalMins = (data.sessions || []).reduce((acc, s) => acc + (s.mins || 0), 0);
+        communityUsers.push({
+          uid: doc.id,
+          name: data.profile.name || "Guitarist",
+          level: data.profile.level || "Intermediate",
+          avatarData: data.profile.avatarData || "",
+          xp: data.xp || 0,
+          streak: data.publicSummary ? data.publicSummary.streak : 0,
+          totalMins,
+          songs: data.songs || [],
+          unlockedAchievements: data.unlockedAchievements || []
+        });
+      }
+    });
+
+    communityUsers.sort((a, b) => b.xp - a.xp);
+    renderLeaderboard();
+  } catch (err) {
+    console.error("Leaderboard error:", err);
+    listEl.innerHTML = `<p class="error-text">Unable to load leaderboard. Check Firestore read rules.</p>`;
+  }
+}
+
+function renderLeaderboard() {
+  const listEl = document.getElementById("leaderboard-list");
+  const query = document.getElementById("player-search").value.trim().toLowerCase();
+
+  const filtered = communityUsers.filter(u => u.name.toLowerCase().includes(query));
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<p class="muted-text">No guitarists found matching "${query}".</p>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((u, idx) => {
+    const rankNum = idx + 1;
+    const rankClass = rankNum === 1 ? "top-1" : rankNum === 2 ? "top-2" : rankNum === 3 ? "top-3" : "";
+    const rankLabel = rankNum === 1 ? "🥇" : rankNum === 2 ? "🥈" : rankNum === 3 ? "🥉" : `#${rankNum}`;
+    const lvl = Math.floor(u.xp / 300) + 1;
+    const isMe = currentUser && u.uid === currentUser.uid;
+    const avatarHtml = u.avatarData
+      ? `<img src="${u.avatarData}" alt="${u.name}" />`
+      : u.name.charAt(0).toUpperCase();
+
+    return `
+      <div class="lb-row ${isMe ? "me" : ""}" onclick="openPublicProfile('${u.uid}')">
+        <div class="lb-left">
+          <span class="lb-rank ${rankClass}">${rankLabel}</span>
+          <div class="lb-avatar">${avatarHtml}</div>
+          <div class="lb-info">
+            <strong>${u.name} ${isMe ? '<span class="badge-mustard">You</span>' : ""}</strong>
+            <span>Level ${lvl} • ${u.level} • ${(u.totalMins / 60).toFixed(1)} hrs</span>
+          </div>
+        </div>
+        <div class="lb-right">
+          <div>
+            <span class="lb-xp">${u.xp} XP</span>
+            <span class="lb-sub">🔥 ${u.streak}d streak</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function openPublicProfile(uid) {
+  const user = communityUsers.find(u => u.uid === uid);
+  if (!user) return;
+
+  const lvl = Math.floor(user.xp / 300) + 1;
+  const rankTitle = RANKS[Math.min(lvl - 1, RANKS.length - 1)];
+  const masteredCount = user.songs.filter(s => s.parts && s.parts.length > 0 && s.parts.every(p => p.done)).length;
+
+  const avatarEl = document.getElementById("pub-avatar");
+  avatarEl.innerHTML = user.avatarData
+    ? `<img src="${user.avatarData}" alt="${user.name}" />`
+    : user.name.charAt(0).toUpperCase();
+
+  document.getElementById("pub-name").textContent = user.name;
+  document.getElementById("pub-level-badge").textContent = user.level;
+  document.getElementById("pub-rank").textContent = `Level ${lvl} • ${rankTitle} (${user.xp} XP)`;
+  document.getElementById("pub-total-hours").textContent = `${(user.totalMins / 60).toFixed(1)} hrs`;
+  document.getElementById("pub-streak").textContent = `${user.streak} d`;
+  document.getElementById("pub-songs-mastered").textContent = masteredCount;
+  document.getElementById("pub-badges-earned").textContent = user.unlockedAchievements.length;
+
+  document.getElementById("pub-songs-list").innerHTML = user.songs.map(s => {
+    const done = s.parts && s.parts.every(p => p.done);
+    return `<span class="p-song-pill ${done ? "done" : ""}">${done ? "✓" : "♪"} ${s.title} — ${s.artist}</span>`;
+  }).join("") || `<span class="muted-text">No songs listed yet.</span>`;
+
+  const unlockedBadges = ACHIEVEMENTS.filter(a => user.unlockedAchievements.includes(a.id));
+  document.getElementById("pub-badges-list").innerHTML = unlockedBadges.map(b =>
+    `<span title="${b.title}: ${b.desc}">${b.icon}</span>`
+  ).join("") || `<span class="muted-text">No trophies unlocked yet.</span>`;
+
+  document.getElementById("public-profile-modal").classList.remove("hidden");
+}
+
+document.getElementById("close-public-profile").addEventListener("click", () => {
+  document.getElementById("public-profile-modal").classList.add("hidden");
+});
+
+document.getElementById("player-search").addEventListener("input", renderLeaderboard);
+document.getElementById("refresh-leaderboard").addEventListener("click", fetchLeaderboard);
+
+// ==========================================
+// 8. AUTHENTICATION HANDLERS
 // ==========================================
 let authMode = "login";
 
@@ -378,6 +582,7 @@ if (auth) {
       await loadCloudState(user.uid);
       if (!state.configured) openSetupModal();
       renderAll();
+      fetchLeaderboard();
     } else if (localStorage.getItem("guitarprog_offline_chosen") === "true") {
       document.getElementById("auth-modal").classList.add("hidden");
       if (!state.configured) openSetupModal();
@@ -390,7 +595,7 @@ if (auth) {
 }
 
 // ==========================================
-// 7. METRICS & ACHIEVEMENT CHECKER
+// 9. METRICS & ACHIEVEMENT CHECKER
 // ==========================================
 function getTodayStr() {
   return new Date().toISOString().split("T")[0];
@@ -482,7 +687,7 @@ document.getElementById("ach-pop-close").addEventListener("click", () => {
 });
 
 // ==========================================
-// 8. UI RENDERING
+// 10. UI RENDERING
 // ==========================================
 function renderAll() {
   applyLanguage();
@@ -582,6 +787,11 @@ function renderSongs() {
   select.innerHTML = `<option value="">-- General Practice --</option>` +
     state.songs.map(s => `<option value="${s.title}">${s.title} (${s.artist})</option>`).join("");
 
+  if (state.songs.length === 0) {
+    grid.innerHTML = `<p class="muted-text">No songs added yet. Add a song above to track its sections!</p>`;
+    return;
+  }
+
   grid.innerHTML = state.songs.map(song => {
     const doneCount = song.parts.filter(p => p.done).length;
     const pct = Math.round((doneCount / song.parts.length) * 100);
@@ -594,7 +804,11 @@ function renderSongs() {
             <h3>${song.title}</h3>
             <span class="muted-text">${song.artist}</span>
           </div>
-          <span class="pill-mustard">${isMastered ? "★ Mastered" : pct + "%"}</span>
+          <div class="song-actions">
+            <span class="pill-mustard">${isMastered ? "★ Mastered" : pct + "%"}</span>
+            <button type="button" class="icon-action-btn" title="Edit Song" onclick="openEditSong(${song.id})">✏️</button>
+            <button type="button" class="icon-action-btn delete" title="Delete Song" onclick="deleteSong(${song.id})">🗑️</button>
+          </div>
         </div>
         <div class="progress-track">
           <div class="progress-fill" style="width: ${pct}%"></div>
@@ -631,7 +845,13 @@ function renderAchievements() {
 
 function renderProfile(metrics, level, rankTitle) {
   document.getElementById("profile-name").textContent = state.profile.name;
-  document.getElementById("profile-avatar").textContent = state.profile.name.charAt(0).toUpperCase();
+  const avatarEl = document.getElementById("profile-avatar");
+  if (state.profile.avatarData) {
+    avatarEl.innerHTML = `<img src="${state.profile.avatarData}" alt="${state.profile.name}" />`;
+  } else {
+    avatarEl.textContent = state.profile.name.charAt(0).toUpperCase();
+  }
+
   document.getElementById("profile-level-badge").textContent = state.profile.level;
   document.getElementById("profile-rank").textContent = `Level ${level} • ${rankTitle}`;
 
@@ -655,8 +875,69 @@ function renderProfile(metrics, level, rankTitle) {
 }
 
 // ==========================================
-// 9. ANTI-EXPLOIT SONG PART TOGGLE & EVENTS
+// 11. SONG EDIT, DELETE & ANTI-EXPLOIT TOGGLE
 // ==========================================
+function openEditSong(songId) {
+  const song = state.songs.find(s => s.id === songId);
+  if (!song) return;
+
+  document.getElementById("edit-song-id").value = song.id;
+  document.getElementById("edit-song-title").value = song.title;
+  document.getElementById("edit-song-artist").value = song.artist;
+  document.getElementById("edit-song-parts").value = song.parts.map(p => p.name).join(", ");
+  document.getElementById("edit-song-modal").classList.remove("hidden");
+}
+
+document.getElementById("cancel-edit-song").addEventListener("click", () => {
+  document.getElementById("edit-song-modal").classList.add("hidden");
+});
+
+document.getElementById("edit-song-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const songId = Number(document.getElementById("edit-song-id").value);
+  const song = state.songs.find(s => s.id === songId);
+  if (!song) return;
+
+  const newTitle = document.getElementById("edit-song-title").value.trim();
+  const newArtist = document.getElementById("edit-song-artist").value.trim();
+  const newPartNames = document.getElementById("edit-song-parts").value
+    .split(",")
+    .map(p => p.trim())
+    .filter(Boolean);
+
+  if (!newTitle || newPartNames.length === 0) return;
+
+  const updatedParts = newPartNames.map(name => {
+    const existing = song.parts.find(p => p.name.toLowerCase() === name.toLowerCase());
+    return existing ? { ...existing, name } : { name, done: false, xpClaimed: false };
+  });
+
+  song.title = newTitle;
+  song.artist = newArtist;
+  song.parts = updatedParts;
+
+  document.getElementById("edit-song-modal").classList.add("hidden");
+  saveState();
+  renderAll();
+  showToast("Song updated!");
+});
+
+function deleteSong(songId) {
+  const song = state.songs.find(s => s.id === songId);
+  if (!song) return;
+
+  const msg = state.lang === "fa"
+    ? `آهنگ «${song.title}» حذف شود؟`
+    : `Delete "${song.title}" from your songs?`;
+
+  if (confirm(msg)) {
+    state.songs = state.songs.filter(s => s.id !== songId);
+    saveState();
+    renderAll();
+    showToast(`Deleted "${song.title}"`);
+  }
+}
+
 function toggleSongPart(songId, partIdx) {
   const song = state.songs.find(s => s.id === songId);
   if (!song) return;
@@ -679,6 +960,9 @@ function toggleSongPart(songId, partIdx) {
   renderAll();
 }
 
+// ==========================================
+// 12. GENERAL EVENTS & TIMERS
+// ==========================================
 function showToast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
@@ -704,6 +988,7 @@ function switchTab(tabName) {
   document.querySelectorAll(".tab-panel").forEach(p => {
     p.classList.toggle("active", p.id === `tab-${tabName}`);
   });
+  if (tabName === "community") fetchLeaderboard();
 }
 
 document.querySelectorAll(".nav-btn, .mob-nav-btn").forEach(btn => {
