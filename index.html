@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
 
@@ -112,7 +112,7 @@
 
       <div class="pub-section mt-16">
         <h4 data-i18n="pRecentBadges">Unlocked Trophies</h4>
-        <div id="pub-badges-list" class="profile-badge-row mt-12"></div>
+        <div id="pub-badges-list" class="profile-trophy-tags mt-12"></div>
       </div>
     </div>
   </div>
@@ -337,7 +337,22 @@
                 <label data-i18n="songSelectLabel">Song (Optional)</label>
                 <select id="practice-song-select">
                   <option value="">-- General Practice --</option>
+                  <option value="__NEW_SONG__">+ Add New Song...</option>
                 </select>
+              </div>
+            </div>
+
+            <!-- QUICK ADD NEW SONG INLINE BOX -->
+            <div id="quick-new-song-box" class="quick-song-box hidden">
+              <div class="form-row">
+                <div class="form-group">
+                  <label data-i18n="quickSongTitleLabel">New Song Title</label>
+                  <input type="text" id="quick-song-title" placeholder="e.g. Paranoid Android" />
+                </div>
+                <div class="form-group">
+                  <label data-i18n="quickSongArtistLabel">Artist</label>
+                  <input type="text" id="quick-song-artist" placeholder="e.g. Radiohead" />
+                </div>
               </div>
             </div>
 
@@ -459,7 +474,7 @@
             </div>
             <div>
               <h3 data-i18n="pRecentBadges">Unlocked Trophies</h3>
-              <div id="profile-badges-list" class="profile-badge-row mt-12"></div>
+              <div id="profile-badges-list" class="profile-trophy-tags mt-12"></div>
             </div>
           </div>
         </div>
@@ -499,6 +514,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

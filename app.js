@@ -127,6 +127,8 @@ const i18n = {
     durationLabel: "Duration (Minutes)",
     focusLabel: "Focus Area",
     songSelectLabel: "Song (Optional)",
+    quickSongTitleLabel: "New Song Title",
+    quickSongArtistLabel: "Artist",
     notesLabel: "Session Notes",
     btnLogSession: "+ Log Session & Earn XP",
     recentSessions: "Recent Practice Logs",
@@ -193,6 +195,8 @@ const i18n = {
     durationLabel: "مدت زمان (دقیقه)",
     focusLabel: "تمرکز تمرین",
     songSelectLabel: "آهنگ مرتبط (اختیاری)",
+    quickSongTitleLabel: "نام آهنگ جدید",
+    quickSongArtistLabel: "خواننده / بند",
     notesLabel: "یادداشت جلسه",
     btnLogSession: "+ ثبت تمرین و دریافت XP",
     recentSessions: "تمرین‌های اخیر",
@@ -372,7 +376,6 @@ document.getElementById("avatar-upload").addEventListener("change", function (e)
       canvas.height = size;
       const ctx = canvas.getContext("2d");
 
-      // Center crop square
       const minSide = Math.min(img.width, img.height);
       const sx = (img.width - minSide) / 2;
       const sy = (img.height - minSide) / 2;
@@ -498,7 +501,7 @@ function openPublicProfile(uid) {
 
   const unlockedBadges = ACHIEVEMENTS.filter(a => user.unlockedAchievements.includes(a.id));
   document.getElementById("pub-badges-list").innerHTML = unlockedBadges.map(b =>
-    `<span title="${b.title}: ${b.desc}">${b.icon}</span>`
+    `<span class="p-trophy-pill" title="${b.desc}"><span class="t-icon">${b.icon}</span> ${b.title}</span>`
   ).join("") || `<span class="muted-text">No trophies unlocked yet.</span>`;
 
   document.getElementById("public-profile-modal").classList.remove("hidden");
@@ -580,6 +583,7 @@ if (auth) {
       document.getElementById("sync-indicator").classList.add("online");
       document.getElementById("profile-account-email").textContent = user.email;
       await loadCloudState(user.uid);
+      await saveState();
       if (!state.configured) openSetupModal();
       renderAll();
       fetchLeaderboard();
@@ -783,9 +787,16 @@ function renderSessions() {
 function renderSongs() {
   const grid = document.getElementById("songs-grid");
   const select = document.getElementById("practice-song-select");
+  const prevVal = select.value;
 
-  select.innerHTML = `<option value="">-- General Practice --</option>` +
+  select.innerHTML =
+    `<option value="">-- General Practice --</option>` +
+    `<option value="__NEW_SONG__">+ Add New Song...</option>` +
     state.songs.map(s => `<option value="${s.title}">${s.title} (${s.artist})</option>`).join("");
+
+  if (prevVal && [...select.options].some(o => o.value === prevVal)) {
+    select.value = prevVal;
+  }
 
   if (state.songs.length === 0) {
     grid.innerHTML = `<p class="muted-text">No songs added yet. Add a song above to track its sections!</p>`;
@@ -870,8 +881,8 @@ function renderProfile(metrics, level, rankTitle) {
   }).join("") || `<span class="muted-text">No songs added yet.</span>`;
 
   document.getElementById("profile-badges-list").innerHTML = unlockedBadges.map(b =>
-    `<span title="${b.title}: ${b.desc}">${b.icon}</span>`
-  ).join("") || `<span class="muted-text">Keep practicing to earn badges!</span>`;
+    `<span class="p-trophy-pill" title="${b.desc}"><span class="t-icon">${b.icon}</span> ${b.title}</span>`
+  ).join("") || `<span class="muted-text">Keep practicing to earn trophies!</span>`;
 }
 
 // ==========================================
@@ -961,7 +972,7 @@ function toggleSongPart(songId, partIdx) {
 }
 
 // ==========================================
-// 12. GENERAL EVENTS & TIMERS
+// 12. GENERAL EVENTS, QUICK SONG & TIMERS
 // ==========================================
 function showToast(msg) {
   const t = document.getElementById("toast");
@@ -1021,6 +1032,8 @@ weeklySlider.addEventListener("input", () => {
 
 function openSetupModal() {
   document.getElementById("player-name").value = state.profile.name;
+  const radioToSelect = document.querySelector(`input[name="skillLevel"][value="${state.profile.level}"]`);
+  if (radioToSelect) radioToSelect.checked = true;
   weeklySlider.value = (state.profile.weeklyGoalMins / 60).toFixed(1);
   weeklySlider.dispatchEvent(new Event("input"));
   setupModal.classList.remove("hidden");
@@ -1047,14 +1060,58 @@ document.querySelectorAll(".chip-btn").forEach(btn => {
   });
 });
 
+// Show/hide inline new song inputs when "+ Add New Song..." is picked
+const songSelectEl = document.getElementById("practice-song-select");
+const quickNewSongBox = document.getElementById("quick-new-song-box");
+const quickTitleInput = document.getElementById("quick-song-title");
+const quickArtistInput = document.getElementById("quick-song-artist");
+
+songSelectEl.addEventListener("change", () => {
+  if (songSelectEl.value === "__NEW_SONG__") {
+    quickNewSongBox.classList.remove("hidden");
+    quickTitleInput.required = true;
+    quickTitleInput.focus();
+  } else {
+    quickNewSongBox.classList.add("hidden");
+    quickTitleInput.required = false;
+  }
+});
+
 document.getElementById("practice-form").addEventListener("submit", e => {
   e.preventDefault();
   const mins = parseInt(document.getElementById("practice-mins").value, 10);
   if (!mins || mins <= 0 || mins > 480) return;
 
   const focus = document.getElementById("practice-focus").value;
-  const songTitle = document.getElementById("practice-song-select").value;
+  let songTitle = songSelectEl.value;
   const note = document.getElementById("practice-note").value.trim();
+
+  // If "+ Add New Song..." was selected, create the song automatically
+  if (songTitle === "__NEW_SONG__") {
+    const newTitle = quickTitleInput.value.trim();
+    const newArtist = quickArtistInput.value.trim() || "Unknown Artist";
+    if (!newTitle) return;
+
+    const alreadyExists = state.songs.some(s => s.title.toLowerCase() === newTitle.toLowerCase());
+    if (!alreadyExists) {
+      state.songs.push({
+        id: Date.now() + 1,
+        title: newTitle,
+        artist: newArtist,
+        parts: [
+          { name: "Intro", done: false, xpClaimed: false },
+          { name: "Verse", done: false, xpClaimed: false },
+          { name: "Chorus", done: false, xpClaimed: false },
+          { name: "Solo", done: false, xpClaimed: false }
+        ]
+      });
+    }
+    songTitle = newTitle;
+    quickTitleInput.value = "";
+    quickArtistInput.value = "";
+    quickTitleInput.required = false;
+    quickNewSongBox.classList.add("hidden");
+  }
 
   state.sessions.push({
     id: Date.now(),
@@ -1071,6 +1128,7 @@ document.getElementById("practice-form").addEventListener("submit", e => {
 
   document.getElementById("practice-mins").value = "";
   document.getElementById("practice-note").value = "";
+  songSelectEl.value = "";
 
   SoundFX.playLogSuccess();
   saveState();
