@@ -24,6 +24,8 @@ if (window.firebase) {
 
 // Inline monochrome SVG icons for crisp vintage UI
 const ICONS = {
+  sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  moon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
   soundOn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
   soundOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
   play: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
@@ -42,7 +44,54 @@ function esc(str) {
 }
 
 // ==========================================
-// 2. WEB AUDIO SYNTHESIZER
+// 2. THEME CONTROLLER (Auto-follows browser)
+// ==========================================
+const THEME_KEY = "guitarprog_theme";
+const systemDarkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+function getActiveTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const btn = document.getElementById("theme-toggle");
+  if (!btn) return;
+  const isDark = theme === "dark";
+  const hasOverride = !!localStorage.getItem(THEME_KEY);
+  const suffix = hasOverride ? "" : " (following browser)";
+  btn.innerHTML = isDark ? ICONS.sun : ICONS.moon;
+  btn.setAttribute("data-tip", isDark ? `Switch to sage light theme${suffix}` : `Switch to dark pine theme${suffix}`);
+  btn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+}
+
+function initTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  const initial = saved ? saved : (systemDarkQuery && systemDarkQuery.matches ? "dark" : "light");
+  applyTheme(initial);
+
+  if (systemDarkQuery) {
+    const onSystemChange = e => {
+      if (!localStorage.getItem(THEME_KEY)) {
+        applyTheme(e.matches ? "dark" : "light");
+      }
+    };
+    if (systemDarkQuery.addEventListener) {
+      systemDarkQuery.addEventListener("change", onSystemChange);
+    } else if (systemDarkQuery.addListener) {
+      systemDarkQuery.addListener(onSystemChange);
+    }
+  }
+}
+
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = getActiveTheme() === "dark" ? "light" : "dark";
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
+});
+
+// ==========================================
+// 3. WEB AUDIO SYNTHESIZER
 // ==========================================
 const SoundFX = {
   ctx: null,
@@ -92,148 +141,6 @@ const SoundFX = {
     [293.66, 369.99, 440.00, 554.37, 659.25, 739.99].forEach((f, i) => {
       this.playTone(f, now + i * 0.075, 1.15, "triangle", 0.15);
     });
-  }
-};
-
-// ==========================================
-// 3. I18N DICTIONARY
-// ==========================================
-const i18n = {
-  en: {
-    authSub: "Sync your guitar progress across PC & Mobile",
-    tabLogin: "Log In",
-    tabSignup: "Create Account",
-    labelEmail: "Email Address",
-    labelPassword: "Password",
-    btnLogin: "Log In & Sync",
-    btnSignup: "Create Account",
-    orText: "OR",
-    btnOffline: "Continue Locally (Offline Mode)",
-    achUnlockedBadge: "ACHIEVEMENT UNLOCKED",
-    btnClaim: "Claim Reward",
-    playerProfileBadge: "PLAYER PROFILE",
-    editSongBadge: "EDIT SONG",
-    editSongTitle: "Update Song Details",
-    songNameLabel: "Song Title",
-    artistNameLabel: "Artist",
-    partsLabel: "Sections (comma-separated)",
-    btnCancel: "Cancel",
-    btnSaveChanges: "Save Changes",
-    setupBadge: "PLAYER SETUP",
-    setupTitle: "Configure Your Guitar Journey",
-    setupDesc: "Set your skill level and weekly target so GuitarProg can calculate your daily pace.",
-    labelName: "Your Name / Stage Name",
-    labelLevel: "Current Skill Level",
-    lvlBeginner: "Beginner",
-    lvlBeginnerSub: "Open chords & rhythm",
-    lvlIntermediate: "Intermediate",
-    lvlIntermediateSub: "Barre, scales & riffs",
-    lvlAdvanced: "Advanced",
-    lvlAdvancedSub: "Theory, improv & solos",
-    labelWeeklyGoal: "Weekly Practice Goal:",
-    btnSaveSetup: "Save & Start",
-    navDashboard: "Dashboard",
-    navSongs: "Songs & Riffs",
-    navCommunity: "Leaderboard",
-    navAchievements: "Achievements",
-    navProfile: "Profile",
-    daysStreak: "Day Streak",
-    weeklyTargetTitle: "Weekly Goal & Daily Pace",
-    statPracticed: "Practiced This Week",
-    statToday: "Today vs. Daily Avg",
-    weeklyCompletion: "Weekly Completion",
-    logPracticeTitle: "Log Practice Session",
-    durationLabel: "Duration (Minutes)",
-    focusLabel: "Focus Area",
-    songSelectLabel: "Song (Optional)",
-    quickSongTitleLabel: "New Song Title",
-    quickSongArtistLabel: "Artist",
-    notesLabel: "Session Notes",
-    btnLogSession: "+ Log Session & Earn XP",
-    recentSessions: "Recent Practice Logs",
-    addSongTitle: "Add a Song or Riff to Master",
-    btnAddSong: "+ Add Song",
-    leaderboardTitle: "Guitarists Leaderboard",
-    leaderboardSub: "Click any guitarist to inspect their profile, repertoire, and trophies.",
-    btnRefresh: "↻ Refresh",
-    achievementsTitle: "Milestones & Trophies",
-    achievementsSub: "24 unique milestones to unlock as you build consistency and master your instrument.",
-    btnEditProfile: "Edit Goal",
-    btnLogout: "Log Out",
-    pTotalTime: "Total Practice",
-    pThisWeek: "This Week",
-    pSongsMastered: "Songs Mastered",
-    pBadges: "Achievements",
-    pLearnedTitle: "Songs Learned & In Progress",
-    pRecentBadges: "Unlocked Trophies"
-  },
-  fa: {
-    authSub: "همگام‌سازی پیشرفت گیتار بین کامپیوتر و موبایل",
-    tabLogin: "ورود به حساب",
-    tabSignup: "ساخت اکانت جدید",
-    labelEmail: "ایمیل",
-    labelPassword: "رمز عبور",
-    btnLogin: "ورود و همگام‌سازی",
-    btnSignup: "ساخت اکانت",
-    orText: "یا",
-    btnOffline: "ادامه بدون اکانت (حالت آفلاین)",
-    achUnlockedBadge: "اچیومنت جدید باز شد!",
-    btnClaim: "دریافت جایزه!",
-    playerProfileBadge: "پروفایل نوازنده",
-    editSongBadge: "ویرایش آهنگ",
-    editSongTitle: "ویرایش مشخصات آهنگ",
-    songNameLabel: "نام آهنگ",
-    artistNameLabel: "نام خواننده / بند",
-    partsLabel: "بخش‌های آهنگ (با ویرگول جدا کنید)",
-    btnCancel: "انصراف",
-    btnSaveChanges: "ذخیره تغییرات",
-    setupBadge: "تنظیمات نوازنده",
-    setupTitle: "مسیر گیتار خودت را تنظیم کن",
-    setupDesc: "سطح فعلی و هدف تمرین هفتگی را مشخص کن تا GuitarProg میانگین روزانه‌ات را حساب کند.",
-    labelName: "نام یا لقب هنری",
-    labelLevel: "سطح فعلی نوازندگی",
-    lvlBeginner: "مبتدی",
-    lvlBeginnerSub: "آکوردهای باز و ریتم",
-    lvlIntermediate: "متوسط",
-    lvlIntermediateSub: "باره، گام‌ها و ریف‌ها",
-    lvlAdvanced: "پیشرفته",
-    lvlAdvancedSub: "تئوری، بداهه و سولو",
-    labelWeeklyGoal: "هدف تمرین هفتگی:",
-    btnSaveSetup: "ذخیره و شروع",
-    navDashboard: "داشبورد",
-    navSongs: "آهنگ‌ها",
-    navCommunity: "لیدربورد",
-    navAchievements: "اچیومنت‌ها",
-    navProfile: "پروفایل",
-    daysStreak: "روز متوالی",
-    weeklyTargetTitle: "هدف هفتگی و سرعت روزانه",
-    statPracticed: "تمرین این هفته",
-    statToday: "امروز نسبت به میانگین",
-    weeklyCompletion: "درصد تکمیل هدف هفته",
-    logPracticeTitle: "ثبت جلسه تمرین",
-    durationLabel: "مدت زمان (دقیقه)",
-    focusLabel: "تمرکز تمرین",
-    songSelectLabel: "آهنگ مرتبط (اختیاری)",
-    quickSongTitleLabel: "نام آهنگ جدید",
-    quickSongArtistLabel: "خواننده / بند",
-    notesLabel: "یادداشت جلسه",
-    btnLogSession: "+ ثبت تمرین و دریافت XP",
-    recentSessions: "تمرین‌های اخیر",
-    addSongTitle: "افزودن آهنگ یا ریف جدید",
-    btnAddSong: "+ افزودن آهنگ",
-    leaderboardTitle: "جدول رده‌بندی نوازندگان",
-    leaderboardSub: "روی نام هر نوازنده کلیک کنید تا پروفایل، آهنگ‌ها و جام‌های او را ببینید.",
-    btnRefresh: "↻ بروزرسانی",
-    achievementsTitle: "دستاوردها و جام‌ها",
-    achievementsSub: "۲۴ چالش و اچیومنت جذاب برای حرفه‌ای‌تر شدن در گیتار.",
-    btnEditProfile: "ویرایش هدف",
-    btnLogout: "خروج از حساب",
-    pTotalTime: "مجموع تمرین کل",
-    pThisWeek: "تمرین این هفته",
-    pSongsMastered: "آهنگ‌های تکمیل‌شده",
-    pBadges: "اچیومنت‌ها",
-    pLearnedTitle: "آهنگ‌های یادگرفته‌شده و در حال تمرین",
-    pRecentBadges: "نشان‌های کسب‌شده"
   }
 };
 
@@ -290,7 +197,6 @@ const ACHIEVEMENTS = [
 const STORAGE_KEY = "guitarprog_state_v4";
 
 const defaultState = () => ({
-  lang: "en",
   soundEnabled: true,
   configured: false,
   profile: {
@@ -320,6 +226,8 @@ const defaultState = () => ({
 let state = loadLocalState() || defaultState();
 let popupQueue = [];
 let isPopupOpen = false;
+let timerInterval = null;
+let timerSeconds = 0;
 
 function loadLocalState() {
   try {
@@ -542,8 +450,8 @@ document.querySelectorAll(".auth-tab").forEach(tab => {
     document.querySelectorAll(".auth-tab").forEach(t => t.classList.remove("active"));
     tab.classList.add("active");
     authMode = tab.dataset.authMode;
-    const btn = document.getElementById("auth-submit-btn");
-    btn.textContent = authMode === "login" ? i18n[state.lang].btnLogin : i18n[state.lang].btnSignup;
+    document.getElementById("auth-submit-btn").textContent =
+      authMode === "login" ? "Log In & Sync" : "Create Account";
     document.getElementById("auth-error").classList.add("hidden");
   });
 });
@@ -716,13 +624,11 @@ document.getElementById("ach-pop-close").addEventListener("click", () => {
 // 10. UI RENDERING
 // ==========================================
 function renderAll() {
-  applyLanguage();
   const metrics = computeMetrics();
   checkAchievements(metrics, !state.configured);
 
   document.getElementById("sound-toggle").innerHTML = state.soundEnabled ? ICONS.soundOn : ICONS.soundOff;
-  const timerToggleEl = document.getElementById("timer-toggle");
-  timerToggleEl.innerHTML = timerInterval ? ICONS.stop : ICONS.play;
+  document.getElementById("timer-toggle").innerHTML = timerInterval ? ICONS.stop : ICONS.play;
 
   const level = Math.floor(state.xp / 300) + 1;
   const currentLvlXp = state.xp % 300;
@@ -737,7 +643,6 @@ function renderAll() {
   document.getElementById("ui-streak").textContent = metrics.streak;
   document.getElementById("header-level-tag").textContent = state.profile.level;
 
-  // Dynamic hover tooltip info
   document.getElementById("xp-bar-tooltip-target").setAttribute(
     "data-tip",
     `Total: ${state.xp} XP · ${xpRemaining} XP until Level ${level + 1} (2 XP/min practiced)`
@@ -987,11 +892,7 @@ function deleteSong(songId) {
   const song = state.songs.find(s => s.id === songId);
   if (!song) return;
 
-  const msg = state.lang === "fa"
-    ? `آهنگ «${song.title}» حذف شود؟`
-    : `Delete "${song.title}" from your songs?`;
-
-  if (confirm(msg)) {
+  if (confirm(`Delete "${song.title}" from your songs?`)) {
     state.songs = state.songs.filter(s => s.id !== songId);
     saveState();
     renderAll();
@@ -1031,17 +932,6 @@ function showToast(msg) {
   setTimeout(() => t.classList.add("hidden"), 3000);
 }
 
-function applyLanguage() {
-  const lang = state.lang;
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
-
-  document.querySelectorAll("[data-i18n]").forEach(el => {
-    const key = el.getAttribute("data-i18n");
-    if (i18n[lang][key]) el.textContent = i18n[lang][key];
-  });
-}
-
 function switchTab(tabName) {
   document.querySelectorAll(".nav-btn, .mob-nav-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === tabName);
@@ -1059,12 +949,6 @@ document.querySelectorAll(".nav-btn, .mob-nav-btn").forEach(btn => {
 document.getElementById("sound-toggle").addEventListener("click", () => {
   state.soundEnabled = !state.soundEnabled;
   if (state.soundEnabled) SoundFX.playPartCheck();
-  saveState();
-  renderAll();
-});
-
-document.getElementById("lang-toggle").addEventListener("click", () => {
-  state.lang = state.lang === "en" ? "fa" : "en";
   saveState();
   renderAll();
 });
@@ -1207,9 +1091,6 @@ document.getElementById("song-form").addEventListener("submit", e => {
   showToast(`Added "${title}" to your songs!`);
 });
 
-let timerInterval = null;
-let timerSeconds = 0;
-
 document.getElementById("timer-toggle").addEventListener("click", function () {
   const box = document.getElementById("timer-box");
   if (timerInterval) {
@@ -1234,5 +1115,6 @@ document.getElementById("timer-toggle").addEventListener("click", function () {
   }
 });
 
-// Initial render
+// Initial setup
+initTheme();
 renderAll();
