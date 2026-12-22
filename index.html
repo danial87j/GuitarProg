@@ -6,8 +6,8 @@
   <title>GuitarProg — Guitar Practice & Progress</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
 
@@ -17,14 +17,8 @@
       <div class="auth-brand-header">
         <div class="custom-logo large">
           <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M20 3C11.5 3 6 9.5 6 17.5C6 25.5 14.5 34.5 20 37C25.5 34.5 34 25.5 34 17.5C34 9.5 28.5 3 20 3Z" fill="url(#pickGrad)"/>
-            <path d="M13 18H16L18 12L21 24L23.5 15L25 18H27" stroke="#0C1514" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <defs>
-              <linearGradient id="pickGrad" x1="6" y1="3" x2="34" y2="37" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#FACC15"/>
-                <stop offset="1" stop-color="#CA8A04"/>
-              </linearGradient>
-            </defs>
+            <path d="M20 4C11.8 4 7 10.2 7 17.5C7 25.2 14.8 33.4 20 36C25.2 33.4 33 25.2 33 17.5C33 10.2 28.2 4 20 4Z" fill="#224234" stroke="#182f25" stroke-width="1.5"/>
+            <path d="M13 18.5H16.2L18 12.5L21 24L23.4 15.5L25 18.5H27" stroke="#f4f6f0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <h1>GuitarProg</h1>
@@ -57,13 +51,16 @@
   <!-- ACHIEVEMENT UNLOCKED POPUP -->
   <div id="ach-popup" class="modal-backdrop hidden">
     <div class="ach-modal-card">
-      <div class="ach-glow-ring"></div>
-      <span class="badge-mustard" data-i18n="achUnlockedBadge">ACHIEVEMENT UNLOCKED</span>
-      <div class="ach-popup-icon" id="ach-pop-icon">🏆</div>
-      <h2 id="ach-pop-title">First Strum</h2>
-      <p id="ach-pop-desc">You logged your very first practice session.</p>
-      <div class="ach-xp-reward">+100 BONUS XP</div>
-      <button id="ach-pop-close" class="btn-primary full-width" data-i18n="btnClaim">Claim Reward</button>
+      <div class="ach-frame-inner">
+        <span class="badge-tag blue" data-i18n="achUnlockedBadge">ACHIEVEMENT UNLOCKED</span>
+        <div class="ach-popup-icon-wrap">
+          <span class="ach-popup-icon" id="ach-pop-icon">🏆</span>
+        </div>
+        <h2 id="ach-pop-title">First Strum</h2>
+        <p id="ach-pop-desc">You logged your very first practice session.</p>
+        <div class="ach-xp-reward mono">+100 BONUS XP</div>
+        <button id="ach-pop-close" class="btn-primary full-width" data-i18n="btnClaim">Claim Reward</button>
+      </div>
     </div>
   </div>
 
@@ -71,8 +68,10 @@
   <div id="public-profile-modal" class="modal-backdrop hidden">
     <div class="modal-card wide-modal animate-pop">
       <div class="modal-top-close">
-        <span class="badge-mustard" data-i18n="playerProfileBadge">PLAYER PROFILE</span>
-        <button type="button" id="close-public-profile" class="icon-action-btn">✕</button>
+        <span class="badge-tag sage" data-i18n="playerProfileBadge">PLAYER PROFILE</span>
+        <button type="button" id="close-public-profile" class="icon-action-btn tip-left" data-tip="Close profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <div class="pub-profile-header">
@@ -80,9 +79,9 @@
         <div>
           <div class="name-row">
             <h2 id="pub-name">Guitarist</h2>
-            <span class="badge-mustard" id="pub-level-badge">Intermediate</span>
+            <span class="badge-tag blue" id="pub-level-badge">Intermediate</span>
           </div>
-          <p class="muted-text" id="pub-rank">Level 1 • Bedroom Strummer</p>
+          <p class="muted-text mono-sub" id="pub-rank">Level 1 • Bedroom Strummer</p>
         </div>
       </div>
 
@@ -121,7 +120,7 @@
   <div id="edit-song-modal" class="modal-backdrop hidden">
     <div class="modal-card animate-pop">
       <div class="modal-header">
-        <span class="badge-mustard" data-i18n="editSongBadge">EDIT SONG</span>
+        <span class="badge-tag blue" data-i18n="editSongBadge">EDIT SONG</span>
         <h2 data-i18n="editSongTitle">Update Song Details</h2>
       </div>
       <form id="edit-song-form" class="form-stack">
@@ -150,7 +149,7 @@
   <div id="setup-modal" class="modal-backdrop hidden">
     <div class="modal-card animate-pop">
       <div class="modal-header">
-        <span class="badge-mustard" data-i18n="setupBadge">PLAYER SETUP</span>
+        <span class="badge-tag sage" data-i18n="setupBadge">PLAYER SETUP</span>
         <h2 data-i18n="setupTitle">Configure Your Guitar Journey</h2>
         <p data-i18n="setupDesc">Set your skill level and weekly target so GuitarProg can calculate your daily pace.</p>
       </div>
@@ -189,9 +188,9 @@
         </div>
 
         <div class="form-group">
-          <label for="weekly-hours"><span data-i18n="labelWeeklyGoal">Weekly Practice Goal:</span> <strong id="goal-display" class="accent-text">3.0 hrs (180 mins)</strong></label>
+          <label for="weekly-hours"><span data-i18n="labelWeeklyGoal">Weekly Practice Goal:</span> <strong id="goal-display" class="accent-text mono">3.0 hrs (180 mins)</strong></label>
           <input type="range" id="weekly-hours" min="1" max="20" step="0.5" value="3" />
-          <div class="range-hints">
+          <div class="range-hints mono">
             <span>1h / wk</span>
             <span id="daily-avg-preview">Daily Avg: ~26 min/day</span>
             <span>20h / wk</span>
@@ -207,16 +206,10 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <div class="custom-logo">
+        <div class="custom-logo" aria-hidden="true">
           <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M20 3C11.5 3 6 9.5 6 17.5C6 25.5 14.5 34.5 20 37C25.5 34.5 34 25.5 34 17.5C34 9.5 28.5 3 20 3Z" fill="url(#pickGradTop)"/>
-            <path d="M13 18H16L18 12L21 24L23.5 15L25 18H27" stroke="#0C1514" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <defs>
-              <linearGradient id="pickGradTop" x1="6" y1="3" x2="34" y2="37" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#FACC15"/>
-                <stop offset="1" stop-color="#CA8A04"/>
-              </linearGradient>
-            </defs>
+            <path d="M20 4C11.8 4 7 10.2 7 17.5C7 25.2 14.8 33.4 20 36C25.2 33.4 33 25.2 33 17.5C33 10.2 28.2 4 20 4Z" fill="#224234" stroke="#182f25" stroke-width="1.5"/>
+            <path d="M13 18.5H16.2L18 12.5L21 24L23.4 15.5L25 18.5H27" stroke="#f4f6f0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div>
@@ -225,19 +218,24 @@
         </div>
       </div>
 
-      <nav class="nav-tabs desktop-nav">
-        <button class="nav-btn active" data-tab="dashboard" data-i18n="navDashboard">Dashboard</button>
-        <button class="nav-btn" data-tab="songs" data-i18n="navSongs">Songs & Riffs</button>
-        <button class="nav-btn" data-tab="community" data-i18n="navCommunity">Leaderboard</button>
-        <button class="nav-btn" data-tab="achievements" data-i18n="navAchievements">Achievements</button>
-        <button class="nav-btn" data-tab="profile" data-i18n="navProfile">Profile</button>
+      <nav class="nav-tabs desktop-nav" aria-label="Main navigation">
+        <button class="nav-btn active tip-bottom" data-tab="dashboard" data-tip="Weekly goal, timer & practice logs" data-i18n="navDashboard">Dashboard</button>
+        <button class="nav-btn tip-bottom" data-tab="songs" data-tip="Track song sections & repertoire" data-i18n="navSongs">Songs & Riffs</button>
+        <button class="nav-btn tip-bottom" data-tab="community" data-tip="Compare progress with friends" data-i18n="navCommunity">Leaderboard</button>
+        <button class="nav-btn tip-bottom" data-tab="achievements" data-tip="View all 24 milestone stamps" data-i18n="navAchievements">Achievements</button>
+        <button class="nav-btn tip-bottom" data-tab="profile" data-tip="Your studio pass, photo & trophies" data-i18n="navProfile">Profile</button>
       </nav>
 
       <div class="topbar-actions">
-        <span id="sync-indicator" class="sync-badge" title="Database Sync Status">● Local</span>
-        <button id="sound-toggle" class="btn-ghost icon-btn" title="Toggle Sound">🔊</button>
-        <button id="lang-toggle" class="btn-ghost">FA / EN</button>
-        <button id="open-settings" class="btn-ghost icon-btn" title="Settings">⚙️</button>
+        <span id="sync-indicator" class="sync-badge tip-bottom tip-right" data-tip="Saved locally on this device">● Local</span>
+        <button id="sound-toggle" class="btn-icon tip-bottom" data-tip="Toggle chime sound effects" aria-label="Toggle Sound"></button>
+        <button id="lang-toggle" class="btn-ghost mono-btn tip-bottom" data-tip="Switch language between English and Persian">FA / EN</button>
+        <button id="open-settings" class="btn-icon tip-bottom tip-right" data-tip="Edit name, skill level & weekly goal" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -245,44 +243,48 @@
   <!-- MAIN CONTENT -->
   <main class="container main-content">
     
-    <!-- XP & Level Progress Banner -->
+    <!-- XP & Level Progress Strip -->
     <section class="xp-banner animate-fade-up">
       <div class="xp-info">
-        <div class="level-badge">
+        <div class="level-badge" id="level-tooltip-target" data-tip="Level rises every 300 XP earned">
           <span class="lvl-label">LVL</span>
           <span id="ui-level">1</span>
         </div>
         <div>
           <h3 id="ui-rank-title">Bedroom Strummer</h3>
-          <p class="muted-text"><span id="ui-xp">0</span> / <span id="ui-next-xp">300</span> XP</p>
+          <p class="muted-text mono"><span id="ui-xp">0</span> / <span id="ui-next-xp">300</span> XP</p>
         </div>
       </div>
       <div class="xp-bar-wrap">
-        <div class="progress-track">
-          <div id="ui-xp-bar" class="progress-fill shimmer" style="width: 0%"></div>
+        <div class="progress-track xp-track" id="xp-bar-tooltip-target" data-tip="Earn 2 XP per minute + bonus XP from songs & achievements">
+          <div id="ui-xp-bar" class="progress-fill blue" style="width: 0%"></div>
         </div>
-        <div class="streak-pill">🔥 <span id="ui-streak">0</span> <span data-i18n="daysStreak">Day Streak</span></div>
+        <div class="streak-pill" id="streak-tooltip-target" data-tip="Consecutive days with at least one logged session">
+          <svg class="inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4.2-3 6-3 10a5 5 0 0 0 10 0c0-3-2-5-2-7-1 2-2.5 2.5-3 2-.5-2-1-4-2-5z"/></svg>
+          <span class="mono" id="ui-streak">0</span>
+          <span data-i18n="daysStreak">Day Streak</span>
+        </div>
       </div>
     </section>
 
     <!-- TAB 1: DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel active">
       <div class="grid-2">
-        <div class="card hover-lift">
+        <div class="card">
           <div class="card-header">
             <h2 data-i18n="weeklyTargetTitle">Weekly Goal & Daily Pace</h2>
-            <span class="pill-mustard" id="weekly-percent-badge">0%</span>
+            <span class="badge-tag blue mono" id="weekly-percent-badge" data-tip="Percentage of your weekly minute target completed">0%</span>
           </div>
 
           <div class="target-stats">
-            <div class="stat-box">
+            <div class="stat-box" data-tip="Total practice minutes logged since Monday">
               <span class="stat-label" data-i18n="statPracticed">Practiced This Week</span>
-              <strong class="stat-val" id="stat-week-mins">0 min</strong>
+              <strong class="stat-val mono" id="stat-week-mins">0 min</strong>
               <span class="stat-sub" id="stat-week-goal">of 180 min goal</span>
             </div>
-            <div class="stat-box">
+            <div class="stat-box" data-tip="Your logged time today compared to your daily average target">
               <span class="stat-label" data-i18n="statToday">Today vs. Daily Avg</span>
-              <strong class="stat-val" id="stat-today-mins">0 min</strong>
+              <strong class="stat-val mono" id="stat-today-mins">0 min</strong>
               <span class="stat-sub" id="stat-pace-diff">Target: 26 min/day</span>
             </div>
           </div>
@@ -290,22 +292,22 @@
           <div class="progress-section">
             <div class="progress-labels">
               <span data-i18n="weeklyCompletion">Weekly Completion</span>
-              <span id="weekly-fraction">0 / 180 mins</span>
+              <span class="mono" id="weekly-fraction">0 / 180 mins</span>
             </div>
             <div class="progress-track large">
-              <div id="weekly-progress-bar" class="progress-fill shimmer" style="width: 0%"></div>
+              <div id="weekly-progress-bar" class="progress-fill" style="width: 0%"></div>
             </div>
           </div>
 
           <div class="week-chart" id="week-chart"></div>
         </div>
 
-        <div class="card hover-lift">
+        <div class="card">
           <div class="card-header">
             <h2 data-i18n="logPracticeTitle">Log Practice Session</h2>
-            <div class="timer-box" id="timer-box">
-              <span id="live-timer">00:00</span>
-              <button type="button" id="timer-toggle" class="btn-small">▶</button>
+            <div class="timer-box" id="timer-box" data-tip="Live stopwatch — click play to start, stop to auto-fill minutes">
+              <span class="mono" id="live-timer">00:00</span>
+              <button type="button" id="timer-toggle" class="btn-small" aria-label="Start or stop timer"></button>
             </div>
           </div>
 
@@ -313,10 +315,10 @@
             <div class="form-group">
               <label data-i18n="durationLabel">Duration (Minutes)</label>
               <div class="quick-mins">
-                <button type="button" class="chip-btn" data-mins="15">15m</button>
-                <button type="button" class="chip-btn" data-mins="30">30m</button>
-                <button type="button" class="chip-btn" data-mins="45">45m</button>
-                <button type="button" class="chip-btn" data-mins="60">60m</button>
+                <button type="button" class="chip-btn mono" data-mins="15" data-tip="Set duration to 15 min">15m</button>
+                <button type="button" class="chip-btn mono" data-mins="30" data-tip="Set duration to 30 min">30m</button>
+                <button type="button" class="chip-btn mono" data-mins="45" data-tip="Set duration to 45 min">45m</button>
+                <button type="button" class="chip-btn mono" data-mins="60" data-tip="Set duration to 60 min">60m</button>
               </div>
               <input type="number" id="practice-mins" min="1" max="480" placeholder="Enter minutes (e.g. 40)" required />
             </div>
@@ -366,9 +368,10 @@
         </div>
       </div>
 
-      <div class="card mt-24 hover-lift">
+      <div class="card mt-24">
         <div class="card-header">
           <h2 data-i18n="recentSessions">Recent Practice Logs</h2>
+          <span class="muted-caption mono" data-tip="Shows your latest 8 practice entries">LATEST 08</span>
         </div>
         <div id="session-list" class="session-list"></div>
       </div>
@@ -377,8 +380,11 @@
     <!-- TAB 2: SONGS & RIFFS -->
     <section id="tab-songs" class="tab-panel">
       <div class="card mb-24">
-        <h2 data-i18n="addSongTitle">Add a Song or Riff to Master</h2>
-        <form id="song-form" class="song-form-grid mt-16">
+        <div class="card-header compact-header">
+          <h2 data-i18n="addSongTitle">Add a Song or Riff to Master</h2>
+          <span class="muted-caption" data-tip="Separate sections with commas. Checking a section awards +25 XP once.">+25 XP per section</span>
+        </div>
+        <form id="song-form" class="song-form-grid">
           <input type="text" id="song-title" placeholder="Song Title (e.g. Black Star)" required />
           <input type="text" id="song-artist" placeholder="Artist (e.g. Radiohead)" required />
           <input type="text" id="song-parts" placeholder="Parts comma-separated (Intro, Verse, Chorus, Solo)" value="Intro, Verse, Chorus, Solo" required />
@@ -399,7 +405,7 @@
           </div>
           <div class="community-controls">
             <input type="text" id="player-search" placeholder="Search player name..." class="search-input" />
-            <button type="button" id="refresh-leaderboard" class="btn-ghost" data-i18n="btnRefresh">↻ Refresh</button>
+            <button type="button" id="refresh-leaderboard" class="btn-ghost" data-tip="Fetch latest scores from Firestore" data-i18n="btnRefresh">↻ Refresh</button>
           </div>
         </div>
 
@@ -412,12 +418,12 @@
     <!-- TAB 4: ACHIEVEMENTS -->
     <section id="tab-achievements" class="tab-panel">
       <div class="card">
-        <div class="card-header">
+        <div class="card-header wrap-header">
           <div>
             <h2 data-i18n="achievementsTitle">Milestones & Trophies</h2>
             <p class="muted-text" data-i18n="achievementsSub">24 unique milestones to unlock as you build consistency and master your instrument.</p>
           </div>
-          <span class="pill-mustard" id="unlocked-count">0 / 24 Unlocked</span>
+          <span class="badge-tag sage mono" id="unlocked-count" data-tip="Each unlocked stamp grants +100 bonus XP">0 / 24 Unlocked</span>
         </div>
         <div id="achievements-grid" class="achievements-grid mt-20"></div>
       </div>
@@ -431,48 +437,53 @@
           <div class="profile-top">
             <div class="avatar-wrapper">
               <div class="avatar-circle" id="profile-avatar">D</div>
-              <label for="avatar-upload" class="avatar-edit-badge" title="Change Profile Photo">📷</label>
+              <label for="avatar-upload" class="avatar-edit-badge tip-right" data-tip="Upload a square profile photo" title="Change Profile Photo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+              </label>
               <input type="file" id="avatar-upload" accept="image/*" class="hidden" />
             </div>
             <div class="profile-identity">
               <div class="name-row">
                 <h1 id="profile-name">Guitarist</h1>
-                <span class="badge-mustard" id="profile-level-badge">Intermediate</span>
+                <span class="badge-tag blue" id="profile-level-badge">Intermediate</span>
               </div>
-              <p class="muted-text" id="profile-rank">Level 1 • Bedroom Strummer</p>
-              <p class="muted-text small-email" id="profile-account-email">Local Session</p>
+              <p class="muted-text mono-sub" id="profile-rank">Level 1 • Bedroom Strummer</p>
+              <p class="muted-text small-email mono" id="profile-account-email">Local Session</p>
             </div>
             <div class="profile-actions-group">
-              <button id="edit-profile-btn" class="btn-ghost" data-i18n="btnEditProfile">Edit Goal</button>
-              <button id="logout-btn" class="btn-ghost danger-outline" data-i18n="btnLogout">Log Out</button>
+              <button id="edit-profile-btn" class="btn-ghost" data-tip="Change name, skill level or weekly goal" data-i18n="btnEditProfile">Edit Goal</button>
+              <button id="logout-btn" class="btn-ghost danger-outline" data-tip="Sign out of synced account" data-i18n="btnLogout">Log Out</button>
             </div>
           </div>
 
           <div class="profile-stats-row">
-            <div class="p-stat">
+            <div class="p-stat" data-tip="All logged practice time combined">
               <strong id="p-total-hours">0.0 hrs</strong>
               <span data-i18n="pTotalTime">Total Practice</span>
             </div>
-            <div class="p-stat">
+            <div class="p-stat" data-tip="Minutes practiced since Monday">
               <strong id="p-week-hours">0 min</strong>
               <span data-i18n="pThisWeek">This Week</span>
             </div>
-            <div class="p-stat">
+            <div class="p-stat" data-tip="Songs with 100% of sections checked">
               <strong id="p-songs-mastered">0</strong>
               <span data-i18n="pSongsMastered">Songs Mastered</span>
             </div>
-            <div class="p-stat">
+            <div class="p-stat" data-tip="Achievement stamps earned out of 24">
               <strong id="p-badges-earned">0</strong>
               <span data-i18n="pBadges">Achievements</span>
             </div>
           </div>
 
           <div class="profile-sections">
-            <div>
+            <div class="profile-subpanel">
               <h3 data-i18n="pLearnedTitle">Songs Learned & In Progress</h3>
               <div id="profile-songs-list" class="profile-song-tags mt-12"></div>
             </div>
-            <div>
+            <div class="profile-subpanel">
               <h3 data-i18n="pRecentBadges">Unlocked Trophies</h3>
               <div id="profile-badges-list" class="profile-trophy-tags mt-12"></div>
             </div>
@@ -484,25 +495,25 @@
   </main>
 
   <!-- MOBILE BOTTOM NAVIGATION BAR (5 Tabs) -->
-  <nav class="mobile-bottom-nav">
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
     <button class="mob-nav-btn active" data-tab="dashboard">
-      <span class="mob-icon">📊</span>
+      <svg class="mob-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
       <span data-i18n="navDashboard">Home</span>
     </button>
     <button class="mob-nav-btn" data-tab="songs">
-      <span class="mob-icon">🎵</span>
+      <svg class="mob-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
       <span data-i18n="navSongs">Songs</span>
     </button>
     <button class="mob-nav-btn" data-tab="community">
-      <span class="mob-icon">🏅</span>
+      <svg class="mob-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
       <span data-i18n="navCommunity">Ranks</span>
     </button>
     <button class="mob-nav-btn" data-tab="achievements">
-      <span class="mob-icon">🏆</span>
+      <svg class="mob-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
       <span data-i18n="navAchievements">Trophies</span>
     </button>
     <button class="mob-nav-btn" data-tab="profile">
-      <span class="mob-icon">👤</span>
+      <svg class="mob-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
       <span data-i18n="navProfile">Profile</span>
     </button>
   </nav>
@@ -514,6 +525,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

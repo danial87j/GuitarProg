@@ -22,6 +22,25 @@ if (window.firebase) {
   db = firebase.firestore();
 }
 
+// Inline monochrome SVG icons for crisp vintage UI
+const ICONS = {
+  soundOn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  soundOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+  play: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  stop: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`
+};
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // ==========================================
 // 2. WEB AUDIO SYNTHESIZER
 // ==========================================
@@ -438,34 +457,33 @@ function renderLeaderboard() {
   const filtered = communityUsers.filter(u => u.name.toLowerCase().includes(query));
 
   if (filtered.length === 0) {
-    listEl.innerHTML = `<p class="muted-text">No guitarists found matching "${query}".</p>`;
+    listEl.innerHTML = `<p class="muted-text">No guitarists found matching "${esc(query)}".</p>`;
     return;
   }
 
   listEl.innerHTML = filtered.map((u, idx) => {
     const rankNum = idx + 1;
     const rankClass = rankNum === 1 ? "top-1" : rankNum === 2 ? "top-2" : rankNum === 3 ? "top-3" : "";
-    const rankLabel = rankNum === 1 ? "🥇" : rankNum === 2 ? "🥈" : rankNum === 3 ? "🥉" : `#${rankNum}`;
     const lvl = Math.floor(u.xp / 300) + 1;
     const isMe = currentUser && u.uid === currentUser.uid;
     const avatarHtml = u.avatarData
-      ? `<img src="${u.avatarData}" alt="${u.name}" />`
-      : u.name.charAt(0).toUpperCase();
+      ? `<img src="${u.avatarData}" alt="${esc(u.name)}" />`
+      : esc(u.name.charAt(0).toUpperCase());
 
     return `
-      <div class="lb-row ${isMe ? "me" : ""}" onclick="openPublicProfile('${u.uid}')">
+      <div class="lb-row ${isMe ? "me" : ""}" data-tip="Click to inspect ${esc(u.name)}'s profile & trophies" onclick="openPublicProfile('${esc(u.uid)}')">
         <div class="lb-left">
-          <span class="lb-rank ${rankClass}">${rankLabel}</span>
+          <span class="lb-rank ${rankClass}">${String(rankNum).padStart(2, "0")}</span>
           <div class="lb-avatar">${avatarHtml}</div>
           <div class="lb-info">
-            <strong>${u.name} ${isMe ? '<span class="badge-mustard">You</span>' : ""}</strong>
-            <span>Level ${lvl} • ${u.level} • ${(u.totalMins / 60).toFixed(1)} hrs</span>
+            <strong>${esc(u.name)} ${isMe ? '<span class="badge-tag sage">You</span>' : ""}</strong>
+            <span>LVL ${lvl} · ${esc(u.level)} · ${(u.totalMins / 60).toFixed(1)} hrs</span>
           </div>
         </div>
         <div class="lb-right">
           <div>
             <span class="lb-xp">${u.xp} XP</span>
-            <span class="lb-sub">🔥 ${u.streak}d streak</span>
+            <span class="lb-sub">${u.streak}d streak</span>
           </div>
         </div>
       </div>
@@ -483,8 +501,8 @@ function openPublicProfile(uid) {
 
   const avatarEl = document.getElementById("pub-avatar");
   avatarEl.innerHTML = user.avatarData
-    ? `<img src="${user.avatarData}" alt="${user.name}" />`
-    : user.name.charAt(0).toUpperCase();
+    ? `<img src="${user.avatarData}" alt="${esc(user.name)}" />`
+    : esc(user.name.charAt(0).toUpperCase());
 
   document.getElementById("pub-name").textContent = user.name;
   document.getElementById("pub-level-badge").textContent = user.level;
@@ -496,12 +514,12 @@ function openPublicProfile(uid) {
 
   document.getElementById("pub-songs-list").innerHTML = user.songs.map(s => {
     const done = s.parts && s.parts.every(p => p.done);
-    return `<span class="p-song-pill ${done ? "done" : ""}">${done ? "✓" : "♪"} ${s.title} — ${s.artist}</span>`;
+    return `<span class="p-song-pill ${done ? "done" : ""}">${done ? "✓" : "♪"} ${esc(s.title)} — ${esc(s.artist)}</span>`;
   }).join("") || `<span class="muted-text">No songs listed yet.</span>`;
 
   const unlockedBadges = ACHIEVEMENTS.filter(a => user.unlockedAchievements.includes(a.id));
   document.getElementById("pub-badges-list").innerHTML = unlockedBadges.map(b =>
-    `<span class="p-trophy-pill" title="${b.desc}"><span class="t-icon">${b.icon}</span> ${b.title}</span>`
+    `<span class="p-trophy-pill" data-tip="${esc(b.desc)}"><span class="t-icon">${b.icon}</span> ${esc(b.title)}</span>`
   ).join("") || `<span class="muted-text">No trophies unlocked yet.</span>`;
 
   document.getElementById("public-profile-modal").classList.remove("hidden");
@@ -569,8 +587,10 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
   }
   localStorage.removeItem("guitarprog_offline_chosen");
   currentUser = null;
-  document.getElementById("sync-indicator").textContent = "● Local";
-  document.getElementById("sync-indicator").classList.remove("online");
+  const syncEl = document.getElementById("sync-indicator");
+  syncEl.textContent = "● Local";
+  syncEl.classList.remove("online");
+  syncEl.setAttribute("data-tip", "Saved locally on this device");
   document.getElementById("auth-modal").classList.remove("hidden");
 });
 
@@ -579,8 +599,10 @@ if (auth) {
     if (user) {
       currentUser = user;
       document.getElementById("auth-modal").classList.add("hidden");
-      document.getElementById("sync-indicator").textContent = "● Synced";
-      document.getElementById("sync-indicator").classList.add("online");
+      const syncEl = document.getElementById("sync-indicator");
+      syncEl.textContent = "● Synced";
+      syncEl.classList.add("online");
+      syncEl.setAttribute("data-tip", `Synced with cloud (${user.email})`);
       document.getElementById("profile-account-email").textContent = user.email;
       await loadCloudState(user.uid);
       await saveState();
@@ -698,10 +720,13 @@ function renderAll() {
   const metrics = computeMetrics();
   checkAchievements(metrics, !state.configured);
 
-  document.getElementById("sound-toggle").textContent = state.soundEnabled ? "🔊" : "🔇";
+  document.getElementById("sound-toggle").innerHTML = state.soundEnabled ? ICONS.soundOn : ICONS.soundOff;
+  const timerToggleEl = document.getElementById("timer-toggle");
+  timerToggleEl.innerHTML = timerInterval ? ICONS.stop : ICONS.play;
 
   const level = Math.floor(state.xp / 300) + 1;
   const currentLvlXp = state.xp % 300;
+  const xpRemaining = 300 - currentLvlXp;
   const rankTitle = RANKS[Math.min(level - 1, RANKS.length - 1)];
 
   document.getElementById("ui-level").textContent = level;
@@ -711,6 +736,22 @@ function renderAll() {
   document.getElementById("ui-xp-bar").style.width = `${(currentLvlXp / 300) * 100}%`;
   document.getElementById("ui-streak").textContent = metrics.streak;
   document.getElementById("header-level-tag").textContent = state.profile.level;
+
+  // Dynamic hover tooltip info
+  document.getElementById("xp-bar-tooltip-target").setAttribute(
+    "data-tip",
+    `Total: ${state.xp} XP · ${xpRemaining} XP until Level ${level + 1} (2 XP/min practiced)`
+  );
+  document.getElementById("level-tooltip-target").setAttribute(
+    "data-tip",
+    `Rank: ${rankTitle} · Level up every 300 XP`
+  );
+  document.getElementById("streak-tooltip-target").setAttribute(
+    "data-tip",
+    metrics.streak > 0
+      ? `${metrics.streak} consecutive day(s) logged — practice daily to keep the chain`
+      : "Log a session today to start a practice streak"
+  );
 
   document.getElementById("weekly-percent-badge").textContent = `${metrics.weekPct}%`;
   document.getElementById("stat-week-mins").textContent = `${metrics.weekMins} min`;
@@ -741,6 +782,7 @@ function renderWeekChart(metrics) {
   chart.innerHTML = "";
   const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const maxRef = Math.max(metrics.dailyAvg * 1.5, 45);
+  const goalLinePct = Math.min(100, Math.round((metrics.dailyAvg / maxRef) * 100));
 
   for (let i = 0; i < 7; i++) {
     const d = new Date(metrics.weekStart);
@@ -748,12 +790,15 @@ function renderWeekChart(metrics) {
     const key = d.toISOString().split("T")[0];
     const mins = metrics.dailyMap[key] || 0;
     const heightPct = Math.min(100, Math.round((mins / maxRef) * 100));
+    const hitGoal = mins >= metrics.dailyAvg && mins > 0;
+    const tipText = `${dayNames[i]} (${key}): ${mins} min / ${metrics.dailyAvg}m daily target`;
 
     chart.innerHTML += `
-      <div class="day-col" title="${key}: ${mins} mins">
-        <span class="day-name">${mins > 0 ? mins + 'm' : ''}</span>
+      <div class="day-col" data-tip="${esc(tipText)}">
+        <span class="day-val">${mins > 0 ? mins + "m" : ""}</span>
         <div class="day-bar-bg">
-          <div class="day-bar-fill" style="height: ${heightPct}%"></div>
+          <span class="goal-tick" style="bottom: ${goalLinePct}%"></span>
+          <div class="day-bar-fill ${hitGoal ? "hit-goal" : ""}" style="height: ${heightPct}%"></div>
         </div>
         <span class="day-name">${dayNames[i]}</span>
       </div>
@@ -764,7 +809,7 @@ function renderWeekChart(metrics) {
 function renderSessions() {
   const list = document.getElementById("session-list");
   if (state.sessions.length === 0) {
-    list.innerHTML = `<p class="muted-text">No sessions logged yet. Start playing and log your first session above!</p>`;
+    list.innerHTML = `<p class="muted-text">No sessions logged yet. Start playing and log your first session above.</p>`;
     return;
   }
 
@@ -773,10 +818,10 @@ function renderSessions() {
     .reverse()
     .slice(0, 8)
     .map(s => `
-      <div class="session-item">
+      <div class="session-item" data-tip="Earned +${s.mins * 2} XP for this session">
         <div class="session-meta">
-          <strong>${s.focus} ${s.songTitle ? `• <span class="accent-text">${s.songTitle}</span>` : ""}</strong>
-          <span>${s.date} ${s.note ? `— "${s.note}"` : ""}</span>
+          <strong>${esc(s.focus)}${s.songTitle ? ` · <span class="accent-text">${esc(s.songTitle)}</span>` : ""}</strong>
+          <span>${esc(s.date)}${s.note ? ` — "${esc(s.note)}"` : ""}</span>
         </div>
         <div class="session-mins">+${s.mins} min</div>
       </div>
@@ -792,42 +837,44 @@ function renderSongs() {
   select.innerHTML =
     `<option value="">-- General Practice --</option>` +
     `<option value="__NEW_SONG__">+ Add New Song...</option>` +
-    state.songs.map(s => `<option value="${s.title}">${s.title} (${s.artist})</option>`).join("");
+    state.songs.map(s => `<option value="${esc(s.title)}">${esc(s.title)} (${esc(s.artist)})</option>`).join("");
 
   if (prevVal && [...select.options].some(o => o.value === prevVal)) {
     select.value = prevVal;
   }
 
   if (state.songs.length === 0) {
-    grid.innerHTML = `<p class="muted-text">No songs added yet. Add a song above to track its sections!</p>`;
+    grid.innerHTML = `<p class="muted-text">No songs added yet. Add a song above to track its sections.</p>`;
     return;
   }
 
-  grid.innerHTML = state.songs.map(song => {
+  grid.innerHTML = state.songs.map((song, songIdx) => {
     const doneCount = song.parts.filter(p => p.done).length;
     const pct = Math.round((doneCount / song.parts.length) * 100);
     const isMastered = pct === 100;
+    const catalogNo = String(songIdx + 1).padStart(2, "0");
 
     return `
       <div class="song-card ${isMastered ? "mastered" : ""}">
         <div class="card-header">
           <div>
-            <h3>${song.title}</h3>
-            <span class="muted-text">${song.artist}</span>
+            <span class="song-catalog-num">NO. ${catalogNo}</span>
+            <h3>${esc(song.title)}</h3>
+            <span class="muted-text">${esc(song.artist)}</span>
           </div>
           <div class="song-actions">
-            <span class="pill-mustard">${isMastered ? "★ Mastered" : pct + "%"}</span>
-            <button type="button" class="icon-action-btn" title="Edit Song" onclick="openEditSong(${song.id})">✏️</button>
-            <button type="button" class="icon-action-btn delete" title="Delete Song" onclick="deleteSong(${song.id})">🗑️</button>
+            <span class="badge-tag ${isMastered ? "sage" : "blue"} mono" data-tip="${doneCount} of ${song.parts.length} sections learned">${isMastered ? "MASTERED" : pct + "%"}</span>
+            <button type="button" class="icon-action-btn" data-tip="Edit song details or sections" onclick="openEditSong(${song.id})" aria-label="Edit song">${ICONS.edit}</button>
+            <button type="button" class="icon-action-btn delete tip-left" data-tip="Remove song from repertoire" onclick="deleteSong(${song.id})" aria-label="Delete song">${ICONS.trash}</button>
           </div>
         </div>
         <div class="progress-track">
-          <div class="progress-fill" style="width: ${pct}%"></div>
+          <div class="progress-fill ${isMastered ? "" : "blue"}" style="width: ${pct}%"></div>
         </div>
         <div class="parts-list">
           ${song.parts.map((part, idx) => `
-            <button class="part-chip ${part.done ? "done" : ""}" onclick="toggleSongPart(${song.id}, ${idx})">
-              ${part.done ? "✓" : "○"} ${part.name}
+            <button class="part-chip ${part.done ? "done" : ""}" data-tip="${part.done ? "Click to uncheck" : (part.xpClaimed ? "Mark as learned" : "Click to mark learned (+25 XP)")}" onclick="toggleSongPart(${song.id}, ${idx})">
+              ${part.done ? "✓" : "○"} ${esc(part.name)}
             </button>
           `).join("")}
         </div>
@@ -843,10 +890,12 @@ function renderAchievements() {
   grid.innerHTML = ACHIEVEMENTS.map(ach => {
     const unlocked = state.unlockedAchievements.includes(ach.id);
     return `
-      <div class="ach-card ${unlocked ? "unlocked" : ""}">
-        <span class="ach-icon">${ach.icon}</span>
-        <h4>${ach.title}</h4>
-        <p>${ach.desc}</p>
+      <div class="ach-card ${unlocked ? "unlocked" : ""}" data-tip="${unlocked ? "Unlocked (+100 XP claimed)" : "Locked — " + esc(ach.desc)}">
+        <div class="ach-icon-wrap">
+          <span class="ach-icon">${ach.icon}</span>
+        </div>
+        <h4>${esc(ach.title)}</h4>
+        <p>${esc(ach.desc)}</p>
       </div>
     `;
   }).join("");
@@ -858,7 +907,7 @@ function renderProfile(metrics, level, rankTitle) {
   document.getElementById("profile-name").textContent = state.profile.name;
   const avatarEl = document.getElementById("profile-avatar");
   if (state.profile.avatarData) {
-    avatarEl.innerHTML = `<img src="${state.profile.avatarData}" alt="${state.profile.name}" />`;
+    avatarEl.innerHTML = `<img src="${state.profile.avatarData}" alt="${esc(state.profile.name)}" />`;
   } else {
     avatarEl.textContent = state.profile.name.charAt(0).toUpperCase();
   }
@@ -877,11 +926,12 @@ function renderProfile(metrics, level, rankTitle) {
 
   document.getElementById("profile-songs-list").innerHTML = state.songs.map(s => {
     const done = s.parts.every(p => p.done);
-    return `<span class="p-song-pill ${done ? "done" : ""}">${done ? "✓" : "♪"} ${s.title}</span>`;
+    const doneParts = s.parts.filter(p => p.done).length;
+    return `<span class="p-song-pill ${done ? "done" : ""}" data-tip="${esc(s.artist)} · ${doneParts}/${s.parts.length} parts">${done ? "✓" : "♪"} ${esc(s.title)}</span>`;
   }).join("") || `<span class="muted-text">No songs added yet.</span>`;
 
   document.getElementById("profile-badges-list").innerHTML = unlockedBadges.map(b =>
-    `<span class="p-trophy-pill" title="${b.desc}"><span class="t-icon">${b.icon}</span> ${b.title}</span>`
+    `<span class="p-trophy-pill" data-tip="${esc(b.desc)}"><span class="t-icon">${b.icon}</span> ${esc(b.title)}</span>`
   ).join("") || `<span class="muted-text">Keep practicing to earn trophies!</span>`;
 }
 
@@ -1086,7 +1136,6 @@ document.getElementById("practice-form").addEventListener("submit", e => {
   let songTitle = songSelectEl.value;
   const note = document.getElementById("practice-note").value.trim();
 
-  // If "+ Add New Song..." was selected, create the song automatically
   if (songTitle === "__NEW_SONG__") {
     const newTitle = quickTitleInput.value.trim();
     const newArtist = quickArtistInput.value.trim() || "Unknown Artist";
@@ -1167,7 +1216,7 @@ document.getElementById("timer-toggle").addEventListener("click", function () {
     clearInterval(timerInterval);
     timerInterval = null;
     box.classList.remove("running");
-    this.textContent = "▶";
+    this.innerHTML = ICONS.play;
     const mins = Math.max(1, Math.round(timerSeconds / 60));
     document.getElementById("practice-mins").value = mins;
     showToast(`Timer stopped: ${mins} min filled in.`);
@@ -1175,7 +1224,7 @@ document.getElementById("timer-toggle").addEventListener("click", function () {
     document.getElementById("live-timer").textContent = "00:00";
   } else {
     box.classList.add("running");
-    this.textContent = "⏹";
+    this.innerHTML = ICONS.stop;
     timerInterval = setInterval(() => {
       timerSeconds++;
       const m = String(Math.floor(timerSeconds / 60)).padStart(2, "0");
