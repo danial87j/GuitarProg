@@ -3,20 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://database-9e2c1.firebaseapp.com https://www.gstatic.com; frame-src 'self' https://database-9e2c1.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>GuitarProg — Guitar Practice & Progress</title>
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("guitarprog_theme");
-        var isDark = saved
-          ? saved === "dark"
-          : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-      } catch (e) {
-        document.documentElement.setAttribute("data-theme", "light");
-      }
-    })();
-  </script>
+  <script src="theme.js?v=6"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -45,12 +35,12 @@
 
       <form id="auth-form" class="form-stack">
         <div class="form-group">
-          <label>Email Address</label>
-          <input type="email" id="auth-email" placeholder="you@example.com" required />
+          <label for="auth-email">Email Address</label>
+          <input type="email" id="auth-email" placeholder="you@example.com" maxlength="120" autocomplete="email" required />
         </div>
         <div class="form-group">
-          <label>Password</label>
-          <input type="password" id="auth-password" placeholder="Min. 6 characters" minlength="6" required />
+          <label for="auth-password">Password</label>
+          <input type="password" id="auth-password" placeholder="Enter your password" minlength="6" maxlength="128" autocomplete="current-password" required />
         </div>
         <p id="auth-error" class="error-text hidden"></p>
         <button type="submit" id="auth-submit-btn" class="btn-primary full-width">Log In & Sync</button>
@@ -139,16 +129,16 @@
       <form id="edit-song-form" class="form-stack">
         <input type="hidden" id="edit-song-id" />
         <div class="form-group">
-          <label>Song Title</label>
-          <input type="text" id="edit-song-title" required />
+          <label for="edit-song-title">Song Title</label>
+          <input type="text" id="edit-song-title" maxlength="80" required />
         </div>
         <div class="form-group">
-          <label>Artist</label>
-          <input type="text" id="edit-song-artist" required />
+          <label for="edit-song-artist">Artist</label>
+          <input type="text" id="edit-song-artist" maxlength="80" required />
         </div>
         <div class="form-group">
-          <label>Sections (comma-separated)</label>
-          <input type="text" id="edit-song-parts" required />
+          <label for="edit-song-parts">Sections (comma-separated)</label>
+          <input type="text" id="edit-song-parts" maxlength="400" required />
         </div>
         <div class="form-row">
           <button type="button" id="cancel-edit-song" class="btn-ghost">Cancel</button>
@@ -170,7 +160,7 @@
       <form id="setup-form" class="form-stack">
         <div class="form-group">
           <label for="player-name">Your Name / Stage Name</label>
-          <input type="text" id="player-name" placeholder="e.g. Daniel" required />
+          <input type="text" id="player-name" placeholder="e.g. Daniel" maxlength="40" required />
         </div>
 
         <div class="form-group">
@@ -255,7 +245,7 @@
 
   <!-- MAIN CONTENT -->
   <main class="container main-content">
-    
+
     <!-- XP & Level Progress Strip -->
     <section class="xp-banner animate-fade-up">
       <div class="xp-info">
@@ -326,19 +316,19 @@
 
           <form id="practice-form" class="form-stack">
             <div class="form-group">
-              <label>Duration (Minutes)</label>
+              <label for="practice-mins">Duration (Minutes)</label>
               <div class="quick-mins">
                 <button type="button" class="chip-btn mono" data-mins="15" data-tip="Set duration to 15 min">15m</button>
                 <button type="button" class="chip-btn mono" data-mins="30" data-tip="Set duration to 30 min">30m</button>
                 <button type="button" class="chip-btn mono" data-mins="45" data-tip="Set duration to 45 min">45m</button>
                 <button type="button" class="chip-btn mono" data-mins="60" data-tip="Set duration to 60 min">60m</button>
               </div>
-              <input type="number" id="practice-mins" min="1" max="480" placeholder="Enter minutes (e.g. 40)" required />
+              <input type="number" id="practice-mins" min="1" max="480" step="1" placeholder="Enter minutes (e.g. 40)" required />
             </div>
 
             <div class="form-row">
               <div class="form-group">
-                <label>Focus Area</label>
+                <label for="practice-focus">Focus Area</label>
                 <select id="practice-focus">
                   <option value="Song Practice">Song / Riff Practice</option>
                   <option value="Technique & Speed">Technique & Picking</option>
@@ -349,7 +339,7 @@
               </div>
 
               <div class="form-group">
-                <label>Song (Optional)</label>
+                <label for="practice-song-select">Song (Optional)</label>
                 <select id="practice-song-select">
                   <option value="">-- General Practice --</option>
                   <option value="__NEW_SONG__">+ Add New Song...</option>
@@ -361,22 +351,22 @@
             <div id="quick-new-song-box" class="quick-song-box hidden">
               <div class="form-row">
                 <div class="form-group">
-                  <label>New Song Title</label>
-                  <input type="text" id="quick-song-title" placeholder="e.g. Paranoid Android" />
+                  <label for="quick-song-title">New Song Title</label>
+                  <input type="text" id="quick-song-title" placeholder="e.g. Paranoid Android" maxlength="80" />
                 </div>
                 <div class="form-group">
-                  <label>Artist</label>
-                  <input type="text" id="quick-song-artist" placeholder="e.g. Radiohead" />
+                  <label for="quick-song-artist">Artist</label>
+                  <input type="text" id="quick-song-artist" placeholder="e.g. Radiohead" maxlength="80" />
                 </div>
               </div>
             </div>
 
             <div class="form-group">
-              <label>Session Notes</label>
-              <input type="text" id="practice-note" placeholder="e.g. Clean chord transitions at 110 BPM" />
+              <label for="practice-note">Session Notes</label>
+              <input type="text" id="practice-note" placeholder="e.g. Clean chord transitions at 110 BPM" maxlength="200" />
             </div>
 
-            <button type="submit" class="btn-primary full-width">+ Log Session & Earn XP</button>
+            <button type="submit" id="log-session-btn" class="btn-primary full-width">+ Log Session & Earn XP</button>
           </form>
         </div>
       </div>
@@ -398,9 +388,9 @@
           <span class="muted-caption" data-tip="Separate sections with commas. Checking a section awards +25 XP once.">+25 XP per section</span>
         </div>
         <form id="song-form" class="song-form-grid">
-          <input type="text" id="song-title" placeholder="Song Title (e.g. Black Star)" required />
-          <input type="text" id="song-artist" placeholder="Artist (e.g. Radiohead)" required />
-          <input type="text" id="song-parts" placeholder="Parts comma-separated (Intro, Verse, Chorus, Solo)" value="Intro, Verse, Chorus, Solo" required />
+          <input type="text" id="song-title" placeholder="Song Title (e.g. Black Star)" maxlength="80" required />
+          <input type="text" id="song-artist" placeholder="Artist (e.g. Radiohead)" maxlength="80" required />
+          <input type="text" id="song-parts" placeholder="Parts comma-separated (Intro, Verse, Chorus, Solo)" value="Intro, Verse, Chorus, Solo" maxlength="400" required />
           <button type="submit" class="btn-primary">+ Add Song</button>
         </form>
       </div>
@@ -417,7 +407,7 @@
             <p class="muted-text">Click any guitarist to inspect their profile, repertoire, and trophies.</p>
           </div>
           <div class="community-controls">
-            <input type="text" id="player-search" placeholder="Search player name..." class="search-input" />
+            <input type="text" id="player-search" placeholder="Search player name..." maxlength="40" class="search-input" />
             <button type="button" id="refresh-leaderboard" class="btn-ghost" data-tip="Fetch latest scores from Firestore">↻ Refresh</button>
           </div>
         </div>
@@ -450,13 +440,13 @@
           <div class="profile-top">
             <div class="avatar-wrapper">
               <div class="avatar-circle" id="profile-avatar">D</div>
-              <label for="avatar-upload" class="avatar-edit-badge tip-right" data-tip="Upload a square profile photo" title="Change Profile Photo">
+              <label for="avatar-upload" class="avatar-edit-badge tip-right" data-tip="Upload a JPEG, PNG or WebP photo (max 5 MB)" title="Change Profile Photo">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
                   <circle cx="12" cy="13" r="4"/>
                 </svg>
               </label>
-              <input type="file" id="avatar-upload" accept="image/*" class="hidden" />
+              <input type="file" id="avatar-upload" accept="image/jpeg,image/png,image/webp" class="hidden" />
             </div>
             <div class="profile-identity">
               <div class="name-row">
@@ -538,6 +528,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

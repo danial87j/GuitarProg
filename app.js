@@ -1,5 +1,5 @@
 // ==========================================
-// 1. FIREBASE CONFIG
+// 1. FIREBASE CONFIG (Public client ID only; enforce security via Firestore Rules + API key restrictions)
 // ==========================================
 const firebaseConfig = {
   apiKey: "AIzaSyB1a5OIMpbjTvRmXDuq3XotkPMNCxN4NsM",
@@ -34,6 +34,40 @@ const ICONS = {
   trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`
 };
 
+// ==========================================
+// 2. SECURITY & SANITIZATION HELPERS
+// ==========================================
+const LIMITS = {
+  maxNameLen: 40,
+  maxSongTitleLen: 80,
+  maxArtistLen: 80,
+  maxPartLen: 40,
+  maxPartsPerSong: 20,
+  maxSongs: 300,
+  maxSessions: 2000,
+  maxNoteLen: 200,
+  maxClaimedParts: 1000,
+  maxSessionMins: 480,
+  maxDailyMins: 720,
+  minWeeklyGoalMins: 60,
+  maxWeeklyGoalMins: 1200,
+  maxXp: 1000000,
+  maxAvatarChars: 80000,
+  maxUploadBytes: 5 * 1024 * 1024,
+  logCooldownMs: 3000
+};
+
+const ALLOWED_LEVELS = ["Beginner", "Intermediate", "Advanced"];
+const ALLOWED_FOCUS = [
+  "Song Practice",
+  "Technique & Speed",
+  "Chords & Rhythm",
+  "Music Theory & Scales",
+  "Improvisation"
+];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AVATAR_DATA_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+
 function esc(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -43,8 +77,57 @@ function esc(str) {
     .replace(/'/g, "&#39;");
 }
 
+function sanitizeText(str, maxLen) {
+  return String(str ?? "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeAvatarUrl(url) {
+  if (typeof url !== "string" || url.length === 0 || url.length > LIMITS.maxAvatarChars) {
+    return "";
+  }
+  return AVATAR_DATA_RE.test(url) ? url : "";
+}
+
+function renderAvatarContent(name, avatarData) {
+  const safeUrl = sanitizeAvatarUrl(avatarData);
+  if (safeUrl) {
+    return `<img src="${esc(safeUrl)}" alt="${esc(name)}" />`;
+  }
+  return esc((name || "G").charAt(0).toUpperCase());
+}
+
+function clampInt(val, min, max, fallback = min) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(num)));
+}
+
+function partClaimKey(songTitle, partName) {
+  return `${sanitizeText(songTitle, LIMITS.maxSongTitleLen).toLowerCase()}::${sanitizeText(partName, LIMITS.maxPartLen).toLowerCase()}`;
+}
+
+function detectImageMime(bytes) {
+  if (bytes.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return "image/jpeg";
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47 &&
+    bytes[4] === 0x0D && bytes[5] === 0x0A && bytes[6] === 0x1A && bytes[7] === 0x0A
+  ) return "image/png";
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  ) return "image/webp";
+  return null;
+}
+
 // ==========================================
-// 2. THEME CONTROLLER (Auto-follows browser)
+// 3. THEME CONTROLLER (Auto-follows browser)
 // ==========================================
 const THEME_KEY = "guitarprog_theme";
 const systemDarkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -91,7 +174,7 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
 });
 
 // ==========================================
-// 3. WEB AUDIO SYNTHESIZER
+// 4. WEB AUDIO SYNTHESIZER
 // ==========================================
 const SoundFX = {
   ctx: null,
@@ -145,7 +228,7 @@ const SoundFX = {
 };
 
 // ==========================================
-// 4. RANKS & 24 ACHIEVEMENTS
+// 5. RANKS & 24 ACHIEVEMENTS
 // ==========================================
 const RANKS = [
   "Bedroom Strummer",
@@ -191,8 +274,10 @@ const ACHIEVEMENTS = [
   { id: "ten_hours", icon: "💎", title: "10-Hour Club", desc: "Accumulate 600 total minutes of logged practice.", check: (s, m) => m.totalMins >= 600 }
 ];
 
+const VALID_ACH_IDS = new Set(ACHIEVEMENTS.map(a => a.id));
+
 // ==========================================
-// 5. STATE & CLOUD SYNC ENGINE
+// 6. STATE, VALIDATION & CLOUD SYNC ENGINE
 // ==========================================
 const STORAGE_KEY = "guitarprog_state_v4";
 
@@ -207,6 +292,7 @@ const defaultState = () => ({
   },
   xp: 0,
   unlockedAchievements: [],
+  claimedParts: [],
   sessions: [],
   songs: [
     {
@@ -223,11 +309,106 @@ const defaultState = () => ({
   ]
 });
 
-let state = loadLocalState() || defaultState();
+function sanitizeState(raw) {
+  const base = defaultState();
+  if (!raw || typeof raw !== "object") return base;
+
+  const rawProfile = raw.profile && typeof raw.profile === "object" ? raw.profile : {};
+  const cleanName = sanitizeText(rawProfile.name, LIMITS.maxNameLen) || "Guitarist";
+  const cleanLevel = ALLOWED_LEVELS.includes(rawProfile.level) ? rawProfile.level : "Intermediate";
+  const cleanGoal = clampInt(rawProfile.weeklyGoalMins, LIMITS.minWeeklyGoalMins, LIMITS.maxWeeklyGoalMins, 180);
+  const cleanAvatar = sanitizeAvatarUrl(rawProfile.avatarData);
+
+  const cleanAchievements = Array.isArray(raw.unlockedAchievements)
+    ? [...new Set(raw.unlockedAchievements.filter(id => typeof id === "string" && VALID_ACH_IDS.has(id)))]
+    : [];
+
+  const cleanClaimed = Array.isArray(raw.claimedParts)
+    ? [...new Set(raw.claimedParts.filter(k => typeof k === "string").map(k => k.slice(0, 130)))].slice(0, LIMITS.maxClaimedParts)
+    : [];
+
+  const cleanSessions = Array.isArray(raw.sessions)
+    ? raw.sessions
+        .filter(s => s && typeof s === "object")
+        .map(s => {
+          const mins = clampInt(s.mins, 0, LIMITS.maxSessionMins, 0);
+          const date = typeof s.date === "string" && DATE_RE.test(s.date) ? s.date : "";
+          if (mins < 1 || !date) return null;
+          return {
+            id: clampInt(s.id, 1, Number.MAX_SAFE_INTEGER, Date.now()),
+            date,
+            hour: clampInt(s.hour, 0, 23, 12),
+            mins,
+            focus: ALLOWED_FOCUS.includes(s.focus) ? s.focus : "Song Practice",
+            songTitle: sanitizeText(s.songTitle, LIMITS.maxSongTitleLen),
+            note: sanitizeText(s.note, LIMITS.maxNoteLen)
+          };
+        })
+        .filter(Boolean)
+        .slice(-LIMITS.maxSessions)
+    : [];
+
+  const cleanSongs = Array.isArray(raw.songs)
+    ? raw.songs
+        .filter(song => song && typeof song === "object")
+        .map((song, idx) => {
+          const title = sanitizeText(song.title, LIMITS.maxSongTitleLen);
+          const artist = sanitizeText(song.artist, LIMITS.maxArtistLen) || "Unknown Artist";
+          if (!title || !Array.isArray(song.parts)) return null;
+
+          const seenParts = new Set();
+          const parts = [];
+          song.parts.forEach(p => {
+            if (!p || typeof p !== "object") return;
+            const name = sanitizeText(p.name, LIMITS.maxPartLen);
+            const norm = name.toLowerCase();
+            if (!name || seenParts.has(norm) || parts.length >= LIMITS.maxPartsPerSong) return;
+            seenParts.add(norm);
+            const key = partClaimKey(title, name);
+            const alreadyClaimed = !!p.xpClaimed || cleanClaimed.includes(key);
+            if (alreadyClaimed && !cleanClaimed.includes(key) && cleanClaimed.length < LIMITS.maxClaimedParts) {
+              cleanClaimed.push(key);
+            }
+            parts.push({ name, done: !!p.done, xpClaimed: alreadyClaimed });
+          });
+
+          if (parts.length === 0) return null;
+          return {
+            id: clampInt(song.id, 1, Number.MAX_SAFE_INTEGER, idx + 1),
+            title,
+            artist,
+            parts
+          };
+        })
+        .filter(Boolean)
+        .slice(0, LIMITS.maxSongs)
+    : base.songs;
+
+  return {
+    soundEnabled: raw.soundEnabled !== false,
+    configured: !!raw.configured,
+    profile: {
+      name: cleanName,
+      level: cleanLevel,
+      weeklyGoalMins: cleanGoal,
+      avatarData: cleanAvatar
+    },
+    xp: clampInt(raw.xp, 0, LIMITS.maxXp, 0),
+    unlockedAchievements: cleanAchievements,
+    claimedParts: cleanClaimed,
+    sessions: cleanSessions,
+    songs: cleanSongs
+  };
+}
+
+let state = sanitizeState(loadLocalState());
 let popupQueue = [];
 let isPopupOpen = false;
 let timerInterval = null;
 let timerSeconds = 0;
+let lastLogAt = 0;
+let isSaving = false;
+let savePending = false;
 
 function loadLocalState() {
   try {
@@ -239,28 +420,74 @@ function loadLocalState() {
 }
 
 async function saveState() {
+  state = sanitizeState(state);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  if (currentUser && db) {
-    try {
-      const metrics = computeMetrics();
-      const cloudPayload = {
-        ...state,
-        publicSummary: {
-          uid: currentUser.uid,
-          name: state.profile.name,
-          level: state.profile.level,
-          avatarData: state.profile.avatarData || "",
-          xp: state.xp,
-          streak: metrics.streak,
-          totalMins: metrics.totalMins,
-          weekMins: metrics.weekMins,
-          masteredCount: state.songs.filter(s => s.parts.length > 0 && s.parts.every(p => p.done)).length,
-          badgesCount: state.unlockedAchievements.length
-        }
-      };
-      await db.collection("users").doc(currentUser.uid).set(cloudPayload);
-    } catch (err) {
-      console.error("Cloud sync failed:", err);
+
+  if (!currentUser || !db) return;
+
+  if (isSaving) {
+    savePending = true;
+    return;
+  }
+
+  isSaving = true;
+  try {
+    const metrics = computeMetrics();
+    const serverTs = firebase.firestore.FieldValue.serverTimestamp();
+
+    const privatePayload = {
+      soundEnabled: state.soundEnabled,
+      configured: state.configured,
+      profile: {
+        name: state.profile.name,
+        level: state.profile.level,
+        weeklyGoalMins: state.profile.weeklyGoalMins,
+        avatarData: state.profile.avatarData
+      },
+      xp: state.xp,
+      unlockedAchievements: state.unlockedAchievements,
+      claimedParts: state.claimedParts,
+      sessions: state.sessions,
+      songs: state.songs,
+      updatedAt: serverTs
+    };
+
+    // Only public non-sensitive summary goes to publicProfiles (no session notes or email)
+    const publicPayload = {
+      uid: currentUser.uid,
+      name: state.profile.name,
+      level: state.profile.level,
+      avatarData: state.profile.avatarData,
+      xp: state.xp,
+      streak: clampInt(metrics.streak, 0, 3650, 0),
+      totalMins: clampInt(metrics.totalMins, 0, 1000000, 0),
+      weekMins: clampInt(metrics.weekMins, 0, 10080, 0),
+      songs: state.songs.map(s => {
+        const doneParts = s.parts.filter(p => p.done).length;
+        return {
+          title: s.title,
+          artist: s.artist,
+          done: s.parts.length > 0 && doneParts === s.parts.length,
+          doneParts,
+          totalParts: s.parts.length
+        };
+      }),
+      unlockedAchievements: state.unlockedAchievements,
+      updatedAt: serverTs
+    };
+
+    const batch = db.batch();
+    batch.set(db.collection("users").doc(currentUser.uid), privatePayload);
+    batch.set(db.collection("publicProfiles").doc(currentUser.uid), publicPayload);
+    await batch.commit();
+  } catch (err) {
+    console.error("Cloud sync failed:", err);
+    showToast("Cloud sync blocked or offline — saved locally.");
+  } finally {
+    isSaving = false;
+    if (savePending) {
+      savePending = false;
+      saveState();
     }
   }
 }
@@ -272,14 +499,9 @@ async function loadCloudState(uid) {
     if (doc.exists) {
       const data = doc.data();
       delete data.publicSummary;
-      state = {
-        ...defaultState(),
-        ...data,
-        profile: { ...defaultState().profile, ...(data.profile || {}) }
-      };
+      delete data.updatedAt;
+      state = sanitizeState(data);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } else {
-      await saveState();
     }
   } catch (err) {
     console.error("Error loading cloud data:", err);
@@ -287,39 +509,76 @@ async function loadCloudState(uid) {
 }
 
 // ==========================================
-// 6. PROFILE PHOTO UPLOAD & COMPRESSION
+// 7. SAFE PROFILE PHOTO UPLOAD (Magic Bytes + Canvas Re-encode)
 // ==========================================
 document.getElementById("avatar-upload").addEventListener("change", function (e) {
-  const file = e.target.files[0];
+  const input = e.target;
+  const file = input.files && input.files[0];
   if (!file) return;
 
-  const reader = new FileReader();
-  reader.onload = function (event) {
-    const img = new Image();
-    img.onload = function () {
-      const canvas = document.createElement("canvas");
-      const size = 200;
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
+  if (file.size <= 0 || file.size > LIMITS.maxUploadBytes) {
+    showToast("Photo must be smaller than 5 MB.");
+    input.value = "";
+    return;
+  }
 
-      const minSide = Math.min(img.width, img.height);
-      const sx = (img.width - minSide) / 2;
-      const sy = (img.height - minSide) / 2;
-      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-
-      state.profile.avatarData = canvas.toDataURL("image/jpeg", 0.8);
-      saveState();
-      renderAll();
-      showToast("Profile photo updated!");
-    };
-    img.src = event.target.result;
+  const headerReader = new FileReader();
+  headerReader.onerror = () => {
+    showToast("Could not read that file.");
+    input.value = "";
   };
-  reader.readAsDataURL(file);
+  headerReader.onload = function (headerEvent) {
+    const bytes = new Uint8Array(headerEvent.target.result);
+    const detectedMime = detectImageMime(bytes);
+    if (!detectedMime) {
+      showToast("Only valid JPEG, PNG, or WebP photos are allowed.");
+      input.value = "";
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = function () {
+      URL.revokeObjectURL(objectUrl);
+      showToast("Corrupted or invalid image file.");
+      input.value = "";
+    };
+    img.onload = function () {
+      try {
+        const canvas = document.createElement("canvas");
+        const size = 200;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        const safeUrl = sanitizeAvatarUrl(dataUrl);
+        if (!safeUrl) {
+          showToast("Image could not be processed safely.");
+          return;
+        }
+
+        state.profile.avatarData = safeUrl;
+        saveState();
+        renderAll();
+        showToast("Profile photo updated!");
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+        input.value = "";
+      }
+    };
+    img.src = objectUrl;
+  };
+  headerReader.readAsArrayBuffer(file.slice(0, 12));
 });
 
 // ==========================================
-// 7. COMMUNITY LEADERBOARD & PUBLIC PROFILE
+// 8. COMMUNITY LEADERBOARD & PUBLIC PROFILE
 // ==========================================
 async function fetchLeaderboard() {
   const listEl = document.getElementById("leaderboard-list");
@@ -330,37 +589,47 @@ async function fetchLeaderboard() {
 
   listEl.innerHTML = `<p class="muted-text">Loading guitarists...</p>`;
   try {
-    const snapshot = await db.collection("users").get();
+    const snapshot = await db
+      .collection("publicProfiles")
+      .orderBy("xp", "desc")
+      .limit(100)
+      .get();
+
     communityUsers = [];
     snapshot.forEach(doc => {
       const data = doc.data();
-      if (data && data.profile) {
-        const totalMins = (data.sessions || []).reduce((acc, s) => acc + (s.mins || 0), 0);
-        communityUsers.push({
-          uid: doc.id,
-          name: data.profile.name || "Guitarist",
-          level: data.profile.level || "Intermediate",
-          avatarData: data.profile.avatarData || "",
-          xp: data.xp || 0,
-          streak: data.publicSummary ? data.publicSummary.streak : 0,
-          totalMins,
-          songs: data.songs || [],
-          unlockedAchievements: data.unlockedAchievements || []
-        });
-      }
+      if (!data || typeof data !== "object") return;
+      communityUsers.push({
+        uid: sanitizeText(doc.id, 128),
+        name: sanitizeText(data.name, LIMITS.maxNameLen) || "Guitarist",
+        level: ALLOWED_LEVELS.includes(data.level) ? data.level : "Intermediate",
+        avatarData: sanitizeAvatarUrl(data.avatarData),
+        xp: clampInt(data.xp, 0, LIMITS.maxXp, 0),
+        streak: clampInt(data.streak, 0, 3650, 0),
+        totalMins: clampInt(data.totalMins, 0, 1000000, 0),
+        songs: Array.isArray(data.songs)
+          ? data.songs.slice(0, LIMITS.maxSongs).map(s => ({
+              title: sanitizeText(s && s.title, LIMITS.maxSongTitleLen),
+              artist: sanitizeText(s && s.artist, LIMITS.maxArtistLen),
+              done: !!(s && s.done)
+            })).filter(s => s.title)
+          : [],
+        unlockedAchievements: Array.isArray(data.unlockedAchievements)
+          ? data.unlockedAchievements.filter(id => typeof id === "string" && VALID_ACH_IDS.has(id))
+          : []
+      });
     });
 
-    communityUsers.sort((a, b) => b.xp - a.xp);
     renderLeaderboard();
   } catch (err) {
     console.error("Leaderboard error:", err);
-    listEl.innerHTML = `<p class="error-text">Unable to load leaderboard. Check Firestore read rules.</p>`;
+    listEl.innerHTML = `<p class="error-text">Unable to load leaderboard. Make sure Firestore rules are published.</p>`;
   }
 }
 
 function renderLeaderboard() {
   const listEl = document.getElementById("leaderboard-list");
-  const query = document.getElementById("player-search").value.trim().toLowerCase();
+  const query = sanitizeText(document.getElementById("player-search").value, 40).toLowerCase();
 
   const filtered = communityUsers.filter(u => u.name.toLowerCase().includes(query));
 
@@ -374,15 +643,12 @@ function renderLeaderboard() {
     const rankClass = rankNum === 1 ? "top-1" : rankNum === 2 ? "top-2" : rankNum === 3 ? "top-3" : "";
     const lvl = Math.floor(u.xp / 300) + 1;
     const isMe = currentUser && u.uid === currentUser.uid;
-    const avatarHtml = u.avatarData
-      ? `<img src="${u.avatarData}" alt="${esc(u.name)}" />`
-      : esc(u.name.charAt(0).toUpperCase());
 
     return `
-      <div class="lb-row ${isMe ? "me" : ""}" data-tip="Click to inspect ${esc(u.name)}'s profile & trophies" onclick="openPublicProfile('${esc(u.uid)}')">
+      <div class="lb-row ${isMe ? "me" : ""}" data-uid="${esc(u.uid)}" data-tip="Click to inspect ${esc(u.name)}'s profile & trophies">
         <div class="lb-left">
           <span class="lb-rank ${rankClass}">${String(rankNum).padStart(2, "0")}</span>
-          <div class="lb-avatar">${avatarHtml}</div>
+          <div class="lb-avatar">${renderAvatarContent(u.name, u.avatarData)}</div>
           <div class="lb-info">
             <strong>${esc(u.name)} ${isMe ? '<span class="badge-tag sage">You</span>' : ""}</strong>
             <span>LVL ${lvl} · ${esc(u.level)} · ${(u.totalMins / 60).toFixed(1)} hrs</span>
@@ -399,19 +665,20 @@ function renderLeaderboard() {
   }).join("");
 }
 
+document.getElementById("leaderboard-list").addEventListener("click", e => {
+  const row = e.target.closest(".lb-row[data-uid]");
+  if (row) openPublicProfile(row.dataset.uid);
+});
+
 function openPublicProfile(uid) {
   const user = communityUsers.find(u => u.uid === uid);
   if (!user) return;
 
   const lvl = Math.floor(user.xp / 300) + 1;
   const rankTitle = RANKS[Math.min(lvl - 1, RANKS.length - 1)];
-  const masteredCount = user.songs.filter(s => s.parts && s.parts.length > 0 && s.parts.every(p => p.done)).length;
+  const masteredCount = user.songs.filter(s => s.done).length;
 
-  const avatarEl = document.getElementById("pub-avatar");
-  avatarEl.innerHTML = user.avatarData
-    ? `<img src="${user.avatarData}" alt="${esc(user.name)}" />`
-    : esc(user.name.charAt(0).toUpperCase());
-
+  document.getElementById("pub-avatar").innerHTML = renderAvatarContent(user.name, user.avatarData);
   document.getElementById("pub-name").textContent = user.name;
   document.getElementById("pub-level-badge").textContent = user.level;
   document.getElementById("pub-rank").textContent = `Level ${lvl} • ${rankTitle} (${user.xp} XP)`;
@@ -420,10 +687,9 @@ function openPublicProfile(uid) {
   document.getElementById("pub-songs-mastered").textContent = masteredCount;
   document.getElementById("pub-badges-earned").textContent = user.unlockedAchievements.length;
 
-  document.getElementById("pub-songs-list").innerHTML = user.songs.map(s => {
-    const done = s.parts && s.parts.every(p => p.done);
-    return `<span class="p-song-pill ${done ? "done" : ""}">${done ? "✓" : "♪"} ${esc(s.title)} — ${esc(s.artist)}</span>`;
-  }).join("") || `<span class="muted-text">No songs listed yet.</span>`;
+  document.getElementById("pub-songs-list").innerHTML = user.songs.map(s =>
+    `<span class="p-song-pill ${s.done ? "done" : ""}">${s.done ? "✓" : "♪"} ${esc(s.title)} — ${esc(s.artist)}</span>`
+  ).join("") || `<span class="muted-text">No songs listed yet.</span>`;
 
   const unlockedBadges = ACHIEVEMENTS.filter(a => user.unlockedAchievements.includes(a.id));
   document.getElementById("pub-badges-list").innerHTML = unlockedBadges.map(b =>
@@ -441,17 +707,44 @@ document.getElementById("player-search").addEventListener("input", renderLeaderb
 document.getElementById("refresh-leaderboard").addEventListener("click", fetchLeaderboard);
 
 // ==========================================
-// 8. AUTHENTICATION HANDLERS
+// 9. AUTHENTICATION HANDLERS (Safe Errors + Cooldown)
 // ==========================================
 let authMode = "login";
+let failedAuthAttempts = 0;
+let authLockedUntil = 0;
+
+const authPasswordInput = document.getElementById("auth-password");
+const authSubmitBtn = document.getElementById("auth-submit-btn");
+
+function getSafeAuthError(err, mode) {
+  const code = err && err.code ? err.code : "";
+  if (code === "auth/too-many-requests") {
+    return "Too many attempts. Please wait a few minutes and try again.";
+  }
+  if (code === "auth/weak-password") {
+    return "Password must be at least 8 characters.";
+  }
+  if (code === "auth/invalid-email") {
+    return "Please enter a valid email address.";
+  }
+  if (code === "auth/network-request-failed") {
+    return "Network error. Check your internet connection.";
+  }
+  if (mode === "signup") {
+    return "Unable to create account with these details. Try logging in instead.";
+  }
+  return "Invalid email or password.";
+}
 
 document.querySelectorAll(".auth-tab").forEach(tab => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".auth-tab").forEach(t => t.classList.remove("active"));
     tab.classList.add("active");
-    authMode = tab.dataset.authMode;
-    document.getElementById("auth-submit-btn").textContent =
-      authMode === "login" ? "Log In & Sync" : "Create Account";
+    authMode = tab.dataset.authMode === "signup" ? "signup" : "login";
+    authPasswordInput.minLength = authMode === "signup" ? 8 : 6;
+    authPasswordInput.placeholder = authMode === "signup" ? "Min. 8 characters" : "Enter your password";
+    authPasswordInput.autocomplete = authMode === "signup" ? "new-password" : "current-password";
+    authSubmitBtn.textContent = authMode === "login" ? "Log In & Sync" : "Create Account";
     document.getElementById("auth-error").classList.add("hidden");
   });
 });
@@ -461,24 +754,47 @@ document.getElementById("auth-form").addEventListener("submit", async e => {
   const errEl = document.getElementById("auth-error");
   errEl.classList.add("hidden");
 
+  if (Date.now() < authLockedUntil) {
+    const secs = Math.ceil((authLockedUntil - Date.now()) / 1000);
+    errEl.textContent = `Too many failed attempts. Please wait ${secs}s.`;
+    errEl.classList.remove("hidden");
+    return;
+  }
+
   if (!auth) {
     errEl.textContent = "Firebase SDK failed to load. Check internet connection or use Offline Mode.";
     errEl.classList.remove("hidden");
     return;
   }
 
-  const email = document.getElementById("auth-email").value.trim();
-  const password = document.getElementById("auth-password").value;
+  const email = document.getElementById("auth-email").value.trim().slice(0, 120);
+  const password = authPasswordInput.value;
 
+  if (authMode === "signup" && password.length < 8) {
+    errEl.textContent = "Password must be at least 8 characters.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  authSubmitBtn.disabled = true;
   try {
     if (authMode === "signup") {
       await auth.createUserWithEmailAndPassword(email, password);
     } else {
       await auth.signInWithEmailAndPassword(email, password);
     }
+    failedAuthAttempts = 0;
+    authPasswordInput.value = "";
   } catch (err) {
-    errEl.textContent = err.message;
+    failedAuthAttempts++;
+    if (failedAuthAttempts >= 5) {
+      authLockedUntil = Date.now() + 15000;
+      failedAuthAttempts = 0;
+    }
+    errEl.textContent = getSafeAuthError(err, authMode);
     errEl.classList.remove("hidden");
+  } finally {
+    authSubmitBtn.disabled = false;
   }
 });
 
@@ -495,10 +811,12 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
   }
   localStorage.removeItem("guitarprog_offline_chosen");
   currentUser = null;
+  communityUsers = [];
   const syncEl = document.getElementById("sync-indicator");
   syncEl.textContent = "● Local";
   syncEl.classList.remove("online");
   syncEl.setAttribute("data-tip", "Saved locally on this device");
+  document.getElementById("profile-account-email").textContent = "Local Session";
   document.getElementById("auth-modal").classList.remove("hidden");
 });
 
@@ -511,8 +829,9 @@ if (auth) {
       syncEl.textContent = "● Synced";
       syncEl.classList.add("online");
       syncEl.setAttribute("data-tip", `Synced with cloud (${user.email})`);
-      document.getElementById("profile-account-email").textContent = user.email;
+      document.getElementById("profile-account-email").textContent = user.email || "Synced Account";
       await loadCloudState(user.uid);
+      checkAchievements(computeMetrics(), true);
       await saveState();
       if (!state.configured) openSetupModal();
       renderAll();
@@ -529,7 +848,7 @@ if (auth) {
 }
 
 // ==========================================
-// 9. METRICS & ACHIEVEMENT CHECKER
+// 10. METRICS & ACHIEVEMENT CHECKER
 // ==========================================
 function getTodayStr() {
   return new Date().toISOString().split("T")[0];
@@ -587,7 +906,7 @@ function checkAchievements(metrics, silent = false) {
   ACHIEVEMENTS.forEach(ach => {
     if (ach.check(state, metrics) && !state.unlockedAchievements.includes(ach.id)) {
       state.unlockedAchievements.push(ach.id);
-      state.xp += 100;
+      state.xp = Math.min(LIMITS.maxXp, state.xp + 100);
       newlyUnlocked.push(ach);
     }
   });
@@ -621,7 +940,7 @@ document.getElementById("ach-pop-close").addEventListener("click", () => {
 });
 
 // ==========================================
-// 10. UI RENDERING
+// 11. UI RENDERING (No inline onclick handlers)
 // ==========================================
 function renderAll() {
   const metrics = computeMetrics();
@@ -755,7 +1074,7 @@ function renderSongs() {
 
   grid.innerHTML = state.songs.map((song, songIdx) => {
     const doneCount = song.parts.filter(p => p.done).length;
-    const pct = Math.round((doneCount / song.parts.length) * 100);
+    const pct = song.parts.length > 0 ? Math.round((doneCount / song.parts.length) * 100) : 0;
     const isMastered = pct === 100;
     const catalogNo = String(songIdx + 1).padStart(2, "0");
 
@@ -769,8 +1088,8 @@ function renderSongs() {
           </div>
           <div class="song-actions">
             <span class="badge-tag ${isMastered ? "sage" : "blue"} mono" data-tip="${doneCount} of ${song.parts.length} sections learned">${isMastered ? "MASTERED" : pct + "%"}</span>
-            <button type="button" class="icon-action-btn" data-tip="Edit song details or sections" onclick="openEditSong(${song.id})" aria-label="Edit song">${ICONS.edit}</button>
-            <button type="button" class="icon-action-btn delete tip-left" data-tip="Remove song from repertoire" onclick="deleteSong(${song.id})" aria-label="Delete song">${ICONS.trash}</button>
+            <button type="button" class="icon-action-btn" data-action="edit-song" data-song-id="${esc(String(song.id))}" data-tip="Edit song details or sections" aria-label="Edit song">${ICONS.edit}</button>
+            <button type="button" class="icon-action-btn delete tip-left" data-action="delete-song" data-song-id="${esc(String(song.id))}" data-tip="Remove song from repertoire" aria-label="Delete song">${ICONS.trash}</button>
           </div>
         </div>
         <div class="progress-track">
@@ -778,7 +1097,7 @@ function renderSongs() {
         </div>
         <div class="parts-list">
           ${song.parts.map((part, idx) => `
-            <button class="part-chip ${part.done ? "done" : ""}" data-tip="${part.done ? "Click to uncheck" : (part.xpClaimed ? "Mark as learned" : "Click to mark learned (+25 XP)")}" onclick="toggleSongPart(${song.id}, ${idx})">
+            <button type="button" class="part-chip ${part.done ? "done" : ""}" data-action="toggle-part" data-song-id="${esc(String(song.id))}" data-part-idx="${idx}" data-tip="${part.done ? "Click to uncheck" : (part.xpClaimed ? "Mark as learned" : "Click to mark learned (+25 XP)")}">
               ${part.done ? "✓" : "○"} ${esc(part.name)}
             </button>
           `).join("")}
@@ -787,6 +1106,23 @@ function renderSongs() {
     `;
   }).join("");
 }
+
+document.getElementById("songs-grid").addEventListener("click", e => {
+  const editBtn = e.target.closest("[data-action='edit-song']");
+  if (editBtn) {
+    openEditSong(Number(editBtn.dataset.songId));
+    return;
+  }
+  const delBtn = e.target.closest("[data-action='delete-song']");
+  if (delBtn) {
+    deleteSong(Number(delBtn.dataset.songId));
+    return;
+  }
+  const partBtn = e.target.closest("[data-action='toggle-part']");
+  if (partBtn) {
+    toggleSongPart(Number(partBtn.dataset.songId), Number(partBtn.dataset.partIdx));
+  }
+});
 
 function renderAchievements() {
   const grid = document.getElementById("achievements-grid");
@@ -810,12 +1146,7 @@ function renderAchievements() {
 
 function renderProfile(metrics, level, rankTitle) {
   document.getElementById("profile-name").textContent = state.profile.name;
-  const avatarEl = document.getElementById("profile-avatar");
-  if (state.profile.avatarData) {
-    avatarEl.innerHTML = `<img src="${state.profile.avatarData}" alt="${esc(state.profile.name)}" />`;
-  } else {
-    avatarEl.textContent = state.profile.name.charAt(0).toUpperCase();
-  }
+  document.getElementById("profile-avatar").innerHTML = renderAvatarContent(state.profile.name, state.profile.avatarData);
 
   document.getElementById("profile-level-badge").textContent = state.profile.level;
   document.getElementById("profile-rank").textContent = `Level ${level} • ${rankTitle}`;
@@ -823,14 +1154,14 @@ function renderProfile(metrics, level, rankTitle) {
   document.getElementById("p-total-hours").textContent = `${(metrics.totalMins / 60).toFixed(1)} hrs`;
   document.getElementById("p-week-hours").textContent = `${metrics.weekMins} min`;
 
-  const masteredSongs = state.songs.filter(s => s.parts.every(p => p.done));
+  const masteredSongs = state.songs.filter(s => s.parts.length > 0 && s.parts.every(p => p.done));
   document.getElementById("p-songs-mastered").textContent = masteredSongs.length;
 
   const unlockedBadges = ACHIEVEMENTS.filter(a => state.unlockedAchievements.includes(a.id));
   document.getElementById("p-badges-earned").textContent = unlockedBadges.length;
 
   document.getElementById("profile-songs-list").innerHTML = state.songs.map(s => {
-    const done = s.parts.every(p => p.done);
+    const done = s.parts.length > 0 && s.parts.every(p => p.done);
     const doneParts = s.parts.filter(p => p.done).length;
     return `<span class="p-song-pill ${done ? "done" : ""}" data-tip="${esc(s.artist)} · ${doneParts}/${s.parts.length} parts">${done ? "✓" : "♪"} ${esc(s.title)}</span>`;
   }).join("") || `<span class="muted-text">No songs added yet.</span>`;
@@ -841,8 +1172,21 @@ function renderProfile(metrics, level, rankTitle) {
 }
 
 // ==========================================
-// 11. SONG EDIT, DELETE & ANTI-EXPLOIT TOGGLE
+// 12. SONG EDIT, DELETE & ANTI-REPLAY TOGGLE
 // ==========================================
+function parseUniqueParts(rawStr, maxParts = LIMITS.maxPartsPerSong) {
+  const seen = new Set();
+  const list = [];
+  String(rawStr ?? "").split(",").forEach(item => {
+    const name = sanitizeText(item, LIMITS.maxPartLen);
+    const key = name.toLowerCase();
+    if (!name || seen.has(key) || list.length >= maxParts) return;
+    seen.add(key);
+    list.push(name);
+  });
+  return list;
+}
+
 function openEditSong(songId) {
   const song = state.songs.find(s => s.id === songId);
   if (!song) return;
@@ -864,18 +1208,30 @@ document.getElementById("edit-song-form").addEventListener("submit", e => {
   const song = state.songs.find(s => s.id === songId);
   if (!song) return;
 
-  const newTitle = document.getElementById("edit-song-title").value.trim();
-  const newArtist = document.getElementById("edit-song-artist").value.trim();
-  const newPartNames = document.getElementById("edit-song-parts").value
-    .split(",")
-    .map(p => p.trim())
-    .filter(Boolean);
+  const newTitle = sanitizeText(document.getElementById("edit-song-title").value, LIMITS.maxSongTitleLen);
+  const newArtist = sanitizeText(document.getElementById("edit-song-artist").value, LIMITS.maxArtistLen) || "Unknown Artist";
+  const newPartNames = parseUniqueParts(document.getElementById("edit-song-parts").value);
 
-  if (!newTitle || newPartNames.length === 0) return;
+  if (!newTitle || newPartNames.length === 0) {
+    showToast("Song title and at least one section are required.");
+    return;
+  }
 
   const updatedParts = newPartNames.map(name => {
     const existing = song.parts.find(p => p.name.toLowerCase() === name.toLowerCase());
-    return existing ? { ...existing, name } : { name, done: false, xpClaimed: false };
+    const key = partClaimKey(newTitle, name);
+    if (existing) {
+      return {
+        name,
+        done: existing.done,
+        xpClaimed: existing.xpClaimed || state.claimedParts.includes(key)
+      };
+    }
+    return {
+      name,
+      done: false,
+      xpClaimed: state.claimedParts.includes(key)
+    };
   });
 
   song.title = newTitle;
@@ -902,18 +1258,25 @@ function deleteSong(songId) {
 
 function toggleSongPart(songId, partIdx) {
   const song = state.songs.find(s => s.id === songId);
-  if (!song) return;
+  if (!song || !Number.isInteger(partIdx) || partIdx < 0 || partIdx >= song.parts.length) return;
   const part = song.parts[partIdx];
 
   part.done = !part.done;
 
   if (part.done) {
     SoundFX.playPartCheck();
-    if (!part.xpClaimed) {
+    const key = partClaimKey(song.title, part.name);
+    const alreadyClaimed = part.xpClaimed || state.claimedParts.includes(key);
+
+    if (!alreadyClaimed) {
       part.xpClaimed = true;
-      state.xp += 25;
+      if (state.claimedParts.length < LIMITS.maxClaimedParts) {
+        state.claimedParts.push(key);
+      }
+      state.xp = Math.min(LIMITS.maxXp, state.xp + 25);
       showToast("+25 XP! Song section learned!");
     } else {
+      part.xpClaimed = true;
       showToast(`"${part.name}" marked as learned.`);
     }
   }
@@ -923,13 +1286,15 @@ function toggleSongPart(songId, partIdx) {
 }
 
 // ==========================================
-// 12. GENERAL EVENTS, QUICK SONG & TIMERS
+// 13. GENERAL EVENTS, QUICK SONG & TIMERS
 // ==========================================
+let toastTimer = null;
 function showToast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
   t.classList.remove("hidden");
-  setTimeout(() => t.classList.add("hidden"), 3000);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
 }
 
 function switchTab(tabName) {
@@ -957,7 +1322,7 @@ const setupModal = document.getElementById("setup-modal");
 const weeklySlider = document.getElementById("weekly-hours");
 
 weeklySlider.addEventListener("input", () => {
-  const hrs = parseFloat(weeklySlider.value);
+  const hrs = Math.max(1, Math.min(20, parseFloat(weeklySlider.value) || 3));
   const mins = Math.round(hrs * 60);
   const avg = Math.round(mins / 7);
   document.getElementById("goal-display").textContent = `${hrs.toFixed(1)} hrs (${mins} mins)`;
@@ -978,9 +1343,18 @@ document.getElementById("edit-profile-btn").addEventListener("click", openSetupM
 
 document.getElementById("setup-form").addEventListener("submit", e => {
   e.preventDefault();
-  state.profile.name = document.getElementById("player-name").value.trim() || "Daniel";
-  state.profile.level = document.querySelector('input[name="skillLevel"]:checked').value;
-  state.profile.weeklyGoalMins = Math.round(parseFloat(weeklySlider.value) * 60);
+  const cleanName = sanitizeText(document.getElementById("player-name").value, LIMITS.maxNameLen);
+  if (!cleanName) {
+    showToast("Please enter a valid name.");
+    return;
+  }
+  const checkedRadio = document.querySelector('input[name="skillLevel"]:checked');
+  const levelVal = checkedRadio && ALLOWED_LEVELS.includes(checkedRadio.value) ? checkedRadio.value : "Intermediate";
+  const goalMins = clampInt(Math.round(parseFloat(weeklySlider.value) * 60), LIMITS.minWeeklyGoalMins, LIMITS.maxWeeklyGoalMins, 180);
+
+  state.profile.name = cleanName;
+  state.profile.level = levelVal;
+  state.profile.weeklyGoalMins = goalMins;
   state.configured = true;
   setupModal.classList.add("hidden");
   saveState();
@@ -990,7 +1364,8 @@ document.getElementById("setup-form").addEventListener("submit", e => {
 
 document.querySelectorAll(".chip-btn").forEach(btn => {
   btn.addEventListener("click", () => {
-    document.getElementById("practice-mins").value = btn.dataset.mins;
+    const val = clampInt(btn.dataset.mins, 1, LIMITS.maxSessionMins, 15);
+    document.getElementById("practice-mins").value = val;
   });
 });
 
@@ -1013,30 +1388,58 @@ songSelectEl.addEventListener("change", () => {
 
 document.getElementById("practice-form").addEventListener("submit", e => {
   e.preventDefault();
-  const mins = parseInt(document.getElementById("practice-mins").value, 10);
-  if (!mins || mins <= 0 || mins > 480) return;
 
-  const focus = document.getElementById("practice-focus").value;
+  if (Date.now() - lastLogAt < LIMITS.logCooldownMs) {
+    showToast("Please wait a moment before logging again.");
+    return;
+  }
+
+  const rawMins = document.getElementById("practice-mins").value.trim();
+  if (!/^\d+$/.test(rawMins)) {
+    showToast("Enter a whole number of minutes (1–480).");
+    return;
+  }
+
+  const mins = parseInt(rawMins, 10);
+  if (!Number.isInteger(mins) || mins < 1 || mins > LIMITS.maxSessionMins) {
+    showToast(`Minutes must be between 1 and ${LIMITS.maxSessionMins}.`);
+    return;
+  }
+
+  const metrics = computeMetrics();
+  if (metrics.todayMins + mins > LIMITS.maxDailyMins) {
+    showToast(`Daily cap reached (${LIMITS.maxDailyMins} min/day max).`);
+    return;
+  }
+
+  const focusRaw = document.getElementById("practice-focus").value;
+  const focus = ALLOWED_FOCUS.includes(focusRaw) ? focusRaw : "Song Practice";
   let songTitle = songSelectEl.value;
-  const note = document.getElementById("practice-note").value.trim();
+  const note = sanitizeText(document.getElementById("practice-note").value, LIMITS.maxNoteLen);
 
   if (songTitle === "__NEW_SONG__") {
-    const newTitle = quickTitleInput.value.trim();
-    const newArtist = quickArtistInput.value.trim() || "Unknown Artist";
-    if (!newTitle) return;
+    const newTitle = sanitizeText(quickTitleInput.value, LIMITS.maxSongTitleLen);
+    const newArtist = sanitizeText(quickArtistInput.value, LIMITS.maxArtistLen) || "Unknown Artist";
+    if (!newTitle) {
+      showToast("Enter a song title.");
+      return;
+    }
 
     const alreadyExists = state.songs.some(s => s.title.toLowerCase() === newTitle.toLowerCase());
     if (!alreadyExists) {
+      if (state.songs.length >= LIMITS.maxSongs) {
+        showToast("Song repertoire limit reached.");
+        return;
+      }
       state.songs.push({
         id: Date.now() + 1,
         title: newTitle,
         artist: newArtist,
-        parts: [
-          { name: "Intro", done: false, xpClaimed: false },
-          { name: "Verse", done: false, xpClaimed: false },
-          { name: "Chorus", done: false, xpClaimed: false },
-          { name: "Solo", done: false, xpClaimed: false }
-        ]
+        parts: ["Intro", "Verse", "Chorus", "Solo"].map(name => ({
+          name,
+          done: false,
+          xpClaimed: state.claimedParts.includes(partClaimKey(newTitle, name))
+        }))
       });
     }
     songTitle = newTitle;
@@ -1044,8 +1447,11 @@ document.getElementById("practice-form").addEventListener("submit", e => {
     quickArtistInput.value = "";
     quickTitleInput.required = false;
     quickNewSongBox.classList.add("hidden");
+  } else if (songTitle && !state.songs.some(s => s.title === songTitle)) {
+    songTitle = "";
   }
 
+  lastLogAt = Date.now();
   state.sessions.push({
     id: Date.now(),
     date: getTodayStr(),
@@ -1056,8 +1462,12 @@ document.getElementById("practice-form").addEventListener("submit", e => {
     note
   });
 
+  if (state.sessions.length > LIMITS.maxSessions) {
+    state.sessions = state.sessions.slice(-LIMITS.maxSessions);
+  }
+
   const earnedXp = mins * 2;
-  state.xp += earnedXp;
+  state.xp = Math.min(LIMITS.maxXp, state.xp + earnedXp);
 
   document.getElementById("practice-mins").value = "";
   document.getElementById("practice-note").value = "";
@@ -1071,14 +1481,25 @@ document.getElementById("practice-form").addEventListener("submit", e => {
 
 document.getElementById("song-form").addEventListener("submit", e => {
   e.preventDefault();
-  const title = document.getElementById("song-title").value.trim();
-  const artist = document.getElementById("song-artist").value.trim();
-  const partsRaw = document.getElementById("song-parts").value.split(",");
-  const parts = partsRaw
-    .map(p => ({ name: p.trim(), done: false, xpClaimed: false }))
-    .filter(p => p.name);
+  if (state.songs.length >= LIMITS.maxSongs) {
+    showToast("Song repertoire limit reached.");
+    return;
+  }
 
-  if (!title || parts.length === 0) return;
+  const title = sanitizeText(document.getElementById("song-title").value, LIMITS.maxSongTitleLen);
+  const artist = sanitizeText(document.getElementById("song-artist").value, LIMITS.maxArtistLen) || "Unknown Artist";
+  const partNames = parseUniqueParts(document.getElementById("song-parts").value);
+
+  if (!title || partNames.length === 0) {
+    showToast("Enter a title and at least one section.");
+    return;
+  }
+
+  const parts = partNames.map(name => ({
+    name,
+    done: false,
+    xpClaimed: state.claimedParts.includes(partClaimKey(title, name))
+  }));
 
   state.songs.push({ id: Date.now(), title, artist, parts });
 
@@ -1098,7 +1519,7 @@ document.getElementById("timer-toggle").addEventListener("click", function () {
     timerInterval = null;
     box.classList.remove("running");
     this.innerHTML = ICONS.play;
-    const mins = Math.max(1, Math.round(timerSeconds / 60));
+    const mins = clampInt(Math.round(timerSeconds / 60), 1, LIMITS.maxSessionMins, 1);
     document.getElementById("practice-mins").value = mins;
     showToast(`Timer stopped: ${mins} min filled in.`);
     timerSeconds = 0;
