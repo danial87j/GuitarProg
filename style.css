@@ -1518,4 +1518,5 @@ input[type="range"] {
     right: 16px;
     text-align: center;
   }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 }
